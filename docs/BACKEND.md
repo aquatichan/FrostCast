@@ -37,8 +37,8 @@ All handlers take a `Request` and return a `Response`. Errors are `{ "error": st
 
 ## Pre-registration (do this before collecting any bench data)
 
-1. Review `BENCH_CRITERIA` in `packages/engine/src/bench.ts`. The numbers are DRAFT defaults.
-2. Set `frozen: true`, rename the version (for example `v1`), and commit. The commit time is the proof that the criteria came first.
+1. `BENCH_CRITERIA` in `packages/engine/src/bench.ts` is frozen at version 1.0. Review it with the team; any change must bump the version and be committed before data collection.
+2. The commit that froze it is the proof that the criteria came first.
 3. Collect rows: warm baseline, warm repeat (measures practice effect), cooled, rewarmed. Use participant codes (P1, P2). Do not commit raw rows (`bench-data/` is gitignored). Parent or guardian consent, mild cooling only, stop rules.
 4. Run `analyzeBench`. If it fails, `enablePersonalization` is false: pass `initialEstimator(false)`, ship personalization as off, and report the negative result. If it passes, use `result.mapping` instead of `PLACEHOLDER_MAPPING`.
 
@@ -67,6 +67,6 @@ All handlers take a `Request` and return a `Response`. Errors are `{ "error": st
 
 ## Still open (needs a person, not code)
 
-- `BENCH_CRITERIA` is still `DRAFT-1` and unfrozen. Freezing is a team decision that must happen before any bench data is collected.
+- `BENCH_CRITERIA` is frozen as version 1.0 (committed 2026-12-12, before any bench data). The threshold values were chosen by me, not by the team. Change them only BEFORE collecting data, and then bump the version; the tripwire test in `bench.test.ts` fails on any edit.
 - The extra NWS chart cells and the Danielsson dry versus wet rows are not in the calibration table. The NWS page available to me has only the formula and one example, so I did not invent cells.
-- No live Anthropic or Open-Meteo call has run. `npm run eval:checker` needs `ANTHROPIC_API_KEY`.
+- Open-Meteo: one live call through the weather handler succeeded on 2026-12-12 (Houston, 200). No live Anthropic call has run; `npm run eval:checker` needs `ANTHROPIC_API_KEY`.

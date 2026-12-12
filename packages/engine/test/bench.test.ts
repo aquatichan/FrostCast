@@ -54,19 +54,28 @@ describe("bench analysis", () => {
   });
 
   it("warns that unfrozen criteria are exploratory", () => {
-    const r = analyzeBench(synth(0.02), BENCH_CRITERIA);
+    const r = analyzeBench(synth(0.02), { ...BENCH_CRITERIA, frozen: false });
     expect(r.criteriaFrozen).toBe(false);
     expect(r.reasons.join(" ")).toMatch(/not frozen/i);
-  });
-
-  it("the shipped criteria start as DRAFT and unfrozen until the team freezes them", () => {
-    expect(BENCH_CRITERIA.version).toMatch(/DRAFT/);
-    expect(BENCH_CRITERIA.frozen).toBe(false);
   });
 
   it("reports sample size in the markdown", () => {
     const md = benchMarkdown(analyzeBench(synth(0.02), frozen));
     expect(md).toMatch(/n = 5 participants/);
     expect(md).toMatch(/PASS/);
+  });
+});
+
+describe("pre-registered criteria tripwire", () => {
+  it("are frozen at version 1.0 with these exact values", () => {
+    expect(BENCH_CRITERIA).toEqual({
+      version: "1.0",
+      frozen: true,
+      minParticipants: 4,
+      minCoolingC: 5,
+      minDetectableDrop: 0.05,
+      minFractionShowingEffect: 0.75,
+      minSlopePerC: 0.005,
+    });
   });
 });

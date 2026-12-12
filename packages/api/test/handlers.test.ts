@@ -134,7 +134,7 @@ describe("POST /api/session/replay and /api/bench/analyze", () => {
     ]);
     const ok = await h.benchAnalyzeHandler(post("/api/bench/analyze", { rows, criteria: { minParticipants: 1 } }));
     expect(ok.status).toBe(200);
-    expect(((await ok.json()) as any).criteria.version).toBe("DRAFT-1");
+    expect(((await ok.json()) as any).criteria.version).toBe("1.0");
     const bad = await h.benchAnalyzeHandler(post("/api/bench/analyze", { rows: [{ ...rows[0], participantId: "Jane Smith" }] }));
     expect(bad.status).toBe(400);
   });
