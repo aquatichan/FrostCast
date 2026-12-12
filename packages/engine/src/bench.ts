@@ -5,7 +5,7 @@
  * so the git history proves the criteria came first. (2) Collect rows. (3) Run `analyzeBench`.
  * (4) Report the result whether it passes or fails. If it fails, personalization ships off.
  *
- * The numbers below are DRAFT defaults for the team to revisit before freezing.
+ * The criteria below are frozen as version 1.0. If the team wants different values, change them and bump the version BEFORE collecting any data.
  * Data hygiene: use participant codes (P1, P2), never names. Keep raw rows local; do not commit them.
  */
 
@@ -38,8 +38,8 @@ export interface BenchCriteria {
 }
 
 export const BENCH_CRITERIA: BenchCriteria = {
-  version: "DRAFT-1",
-  frozen: false,
+  version: "1.0",
+  frozen: true,
   minParticipants: 4,
   minCoolingC: 5,
   minDetectableDrop: 0.05,
