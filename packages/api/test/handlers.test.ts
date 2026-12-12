@@ -101,7 +101,54 @@ describe("GET /api/weather", () => {
 describe("createHandlers", () => {
   it("wires all handlers and a health check", async () => {
     const h = createHandlers({ advice: { llm: null } });
-    expect(Object.keys(h).sort()).toEqual(["adviceHandler", "crewHandler", "forecastHandler", "healthHandler", "weatherHandler"]);
+    expect(Object.keys(h).sort()).toEqual(["adviceHandler", "benchAnalyzeHandler", "crewHandler", "forecastHandler", "healthHandler", "sessionReplayHandler", "weatherHandler"]);
     expect(await (await h.healthHandler()).json()).toEqual({ ok: true });
+  });
+});
+
+describe("POST /api/session/replay and /api/bench/analyze", () => {
+  const tapRun = { plannedDurationMs: 20000, durationMs: 20000, targetsShown: 22, taps: 24, hits: 15, glovesOn: false, sameHandAsBaseline: true, baselineAgeMin: 30, highMotion: false };
+  const session = () => ({
+    schema: "frostcast.session.v1", engineVersion: "0.1.0", createdAt: "2026-12-12T00:00:00Z",
+    scenario: scenarioBody().scenario, baselineScores: [0.8, 0.82, 0.79],
+    mapping: { kind: "placeholder", refTempC: 25, slopePerC: 0.025, deadZone: 0.05, note: "x" },
+    personalizationEnabled: true, runs: [{ tMin: 12, run: tapRun }],
+  });
+  it("replays a session deterministically", async () => {
+    const h = createHandlers();
+    const a = await (await h.sessionReplayHandler(post("/api/session/replay", { session: session() }))).text();
+    const b = await (await h.sessionReplayHandler(post("/api/session/replay", { session: session() }))).text();
+    expect(a).toBe(b);
+    expect((JSON.parse(a) as any).steps).toHaveLength(1);
+  });
+  it("rejects a bad session", async () => {
+    const h = createHandlers();
+    expect((await h.sessionReplayHandler(post("/api/session/replay", { session: { schema: "nope" } }))).status).toBe(400);
+  });
+  it("analyzes bench rows with fixed criteria and rejects names", async () => {
+    const h = createHandlers();
+    const rows = ["P1", "P2", "P3", "P4"].flatMap((id) => [
+      { participantId: id, condition: "warm", fingerTempC: 31, score: 1, quality: "full" },
+      { participantId: id, condition: "warm_repeat", fingerTempC: 31, score: 0.99, quality: "full" },
+      { participantId: id, condition: "cooled", fingerTempC: 20, score: 0.7, quality: "full" },
+    ]);
+    const ok = await h.benchAnalyzeHandler(post("/api/bench/analyze", { rows, criteria: { minParticipants: 1 } }));
+    expect(ok.status).toBe(200);
+    expect(((await ok.json()) as any).criteria.version).toBe("DRAFT-1");
+    const bad = await h.benchAnalyzeHandler(post("/api/bench/analyze", { rows: [{ ...rows[0], participantId: "Jane Smith" }] }));
+    expect(bad.status).toBe(400);
+  });
+});
+
+describe("withCors", () => {
+  it("allows only configured origins and adds security headers", async () => {
+    const { withCors } = await import("../src/index");
+    const h = withCors(async () => new Response("ok"), ["https://frost.example"]);
+    const yes = await h(new Request("http://x/api", { headers: { origin: "https://frost.example" } }));
+    expect(yes.headers.get("access-control-allow-origin")).toBe("https://frost.example");
+    expect(yes.headers.get("x-content-type-options")).toBe("nosniff");
+    const no = await h(new Request("http://x/api", { headers: { origin: "https://evil.example" } }));
+    expect(no.headers.get("access-control-allow-origin")).toBeNull();
+    expect((await h(new Request("http://x/api", { method: "OPTIONS", headers: { origin: "https://evil.example" } }))).status).toBe(403);
   });
 });
