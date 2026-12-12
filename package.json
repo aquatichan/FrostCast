@@ -4,13 +4,16 @@
   "version": "0.1.0",
   "description": "FrostCast backend: thermal forecast engine, advice checker, and API handlers.",
   "workspaces": [
+    "apps/*",
     "packages/*"
   ],
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc -p packages/engine/tsconfig.json --noEmit && tsc -p packages/api/tsconfig.json --noEmit",
+    "typecheck": "tsc -p packages/engine/tsconfig.json --noEmit && tsc -p packages/api/tsconfig.json --noEmit && tsc -p apps/web/tsconfig.json --noEmit",
     "calibrate": "tsx packages/engine/scripts/calibrationReport.ts",
-    "eval:checker": "tsx packages/api/scripts/evalChecker.ts"
+    "eval:checker": "tsx packages/api/scripts/evalChecker.ts",
+    "dev": "npm run dev -w @frostcast/web",
+    "build": "npm run build -w @frostcast/web"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

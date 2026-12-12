@@ -45,3 +45,10 @@ import { forecast, makeScenario, makeDigest, fallbackAdvice, voiceCuePlan } from
 ```
 
 See `docs/BACKEND.md` for the full contract.
+
+## Web app (`apps/web`)
+
+- Next.js PWA. The forecast engine runs in the page, so forecasts, spoken warnings and the tap test work offline.
+- `/api/advice`, `/api/forecast`, `/api/crew`, `/api/weather`, `/api/health` mount the handlers from `packages/api`.
+- Run: `npm install`, then `npm run dev` (set `ANTHROPIC_API_KEY` in `.env.local` to enable the AI sentence; without it the built-in advice is used).
+- State is stored in `localStorage` on the device only.
