@@ -1,0 +1,30 @@
+{
+  "openapi": "3.0.3",
+  "info": { "title": "FrostCast API", "version": "0.1.0", "description": "Screening aid, not a diagnosis. Not clinically validated. No accounts; nothing is stored server-side." },
+  "paths": {
+    "/api/health": { "get": { "summary": "Liveness", "responses": { "200": { "description": "{ ok: true }" } } } },
+    "/api/forecast": { "post": { "summary": "Monte Carlo forecast, digest and voice cues", "requestBody": { "content": { "application/json": { "schema": { "type": "object", "required": ["scenario"], "properties": { "scenario": { "$ref": "#/components/schemas/Scenario" } } } } } }, "responses": { "200": { "description": "forecast, digest, voiceCues" }, "400": { "description": "Invalid scenario" }, "413": { "description": "Body too large (20 KB)" } } } },
+    "/api/advice": { "post": { "summary": "Approved advice plus one checked AI sentence; falls back to built-in advice", "requestBody": { "content": { "application/json": { "schema": { "type": "object", "required": ["scenario"], "properties": { "scenario": { "$ref": "#/components/schemas/Scenario" } } } } } }, "responses": { "200": { "description": "AdviceResponse with source (llm or fallback) and a validator block" } } } },
+    "/api/crew": { "post": { "summary": "Crew turnaround time (weakest member), 1 to 12 members", "responses": { "200": { "description": "CrewPlan" }, "400": { "description": "Invalid request" } } } },
+    "/api/weather": { "get": { "summary": "Open-Meteo conditions, coordinates rounded to 2 decimals, 10 min cache", "parameters": [{ "name": "lat", "in": "query", "required": true, "schema": { "type": "number" } }, { "name": "lon", "in": "query", "required": true, "schema": { "type": "number" } }], "responses": { "200": { "description": "WeatherResponse" } } } },
+    "/api/session/replay": { "post": { "summary": "Deterministic replay of a frostcast.session.v1 record (80 KB limit)", "responses": { "200": { "description": "steps" }, "400": { "description": "Invalid session" } } } },
+    "/api/bench/analyze": { "post": { "summary": "Analyse bench-test rows against the fixed pre-registered criteria. Criteria cannot be overridden. Participant ids are short codes, never names. Rows are not stored (200 KB, 2000 rows).", "responses": { "200": { "description": "result, markdown, criteria" }, "400": { "description": "Invalid rows" } } } }
+  },
+  "components": {
+    "schemas": {
+      "Scenario": {
+        "type": "object",
+        "required": ["gear", "segments"],
+        "properties": {
+          "gear": { "type": "object", "description": "hands, feet, ears, nose each one of bare, light, medium, heavy" },
+          "segments": { "type": "array", "items": { "type": "object", "properties": { "fromMin": { "type": "number" }, "env": { "type": "object", "properties": { "airTempC": { "type": "number" }, "windMs": { "type": "number" }, "wetness": { "type": "number", "minimum": 0, "maximum": 1 }, "activity": { "type": "string", "enum": ["rest", "light", "heavy"] } } } } } },
+          "riskFactors": { "type": "array", "items": { "type": "string" } },
+          "perfusionMultiplier": { "type": "number" },
+          "seed": { "type": "integer" },
+          "runs": { "type": "integer", "maximum": 400 },
+          "horizonMin": { "type": "number" }
+        }
+      }
+    }
+  }
+}

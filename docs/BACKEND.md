@@ -57,3 +57,16 @@ All handlers take a `Request` and return a `Response`. Errors are `{ "error": st
 2. **Frostbite threshold:** the app uses 2 C skin temperature (the earliest reported injury). Using freezing (-0.55 C) would give later, less cautious times. Current choice favors early warning.
 3. **Clumsy-hands threshold of 15 C** comes from the Heus 1995 review as cited in the brief (abstract only). Confirm before quoting.
 4. **Feet have no clumsy threshold**, because none was sourced. Feet show frostbite risk only.
+
+## Added endpoints and hardening
+
+- **POST `/api/session/replay`** body `{ session }` (schema `frostcast.session.v1`, 80 KB limit). Returns every tap run's quality, estimator update and new headline, recomputed deterministically.
+- **POST `/api/bench/analyze`** body `{ rows }` (200 KB, 2000 rows). Uses the fixed `BENCH_CRITERIA`; a request cannot override them, so criteria cannot be changed after seeing data. Participant ids must be short codes (letters, digits, `_`, `-`), so names are rejected. Nothing is stored.
+- **CORS and headers:** `withCors` allows only origins listed in `FROSTCAST_ALLOWED_ORIGINS` (comma separated). With none set, cross-origin browser calls are refused. It also sets `nosniff` and `no-referrer`.
+- The machine-readable contract is in `docs/openapi.json`.
+
+## Still open (needs a person, not code)
+
+- `BENCH_CRITERIA` is still `DRAFT-1` and unfrozen. Freezing is a team decision that must happen before any bench data is collected.
+- The extra NWS chart cells and the Danielsson dry versus wet rows are not in the calibration table. The NWS page available to me has only the formula and one example, so I did not invent cells.
+- No live Anthropic or Open-Meteo call has run. `npm run eval:checker` needs `ANTHROPIC_API_KEY`.
