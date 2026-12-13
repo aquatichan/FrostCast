@@ -7,6 +7,7 @@ Built for Hackstead: Winterfest (Winter Emergency Services).
 ## Repo layout
 
 ```
+apps/vite         The Vite + React PWA (forecast, stats, hand check, checker). Its own README.
 packages/engine   Pure TypeScript, zero dependencies. Runs in the browser (offline) and on the server.
                   Thermal model, Monte Carlo bands, estimator, tap scoring, advice catalog and checker,
                   crew planner, replayable sessions, pre-registered bench analysis.
