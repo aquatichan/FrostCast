@@ -12,9 +12,10 @@
     "typecheck": "tsc -p packages/engine/tsconfig.json --noEmit && tsc -p packages/api/tsconfig.json --noEmit",
     "calibrate": "tsx packages/engine/scripts/calibrationReport.ts",
     "eval:checker": "tsx packages/api/scripts/evalChecker.ts",
-    "dev:vite": "npm run dev -w @frostcast/vite",
-    "build:vite": "npm run build -w @frostcast/vite",
-    "test:vite": "npm test -w @frostcast/vite"
+    "test:vite": "npm test -w @frostcast/vite",
+    "dev": "npm run dev -w @frostcast/vite",
+    "build": "npm run build -w @frostcast/vite",
+    "preview": "npm run preview -w @frostcast/vite"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

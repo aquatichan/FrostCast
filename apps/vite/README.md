@@ -11,9 +11,9 @@ Install once from the repo root (npm workspaces), then run the app's scripts ins
 ```bash
 npm install        # at the repo root
 cd apps/vite
-npm run dev        # http://localhost:5173  (from the root: npm run dev:vite)
+npm run dev        # http://localhost:5173  (also works from the repo root)
 npm test           # model calibration, estimator, tap scoring, checker  (root: npm run test:vite)
-npm run build      # static site in apps/vite/dist (PWA, works offline)  (root: npm run build:vite)
+npm run build      # static site in apps/vite/dist (PWA, works offline)  (also works from the repo root)
 npm run preview    # serve the build, including /api/advice
 ```
 
