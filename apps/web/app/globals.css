@@ -1,0 +1,30 @@
+:root { --bg:#0b2540; --card:#12365a; --ink:#eaf3fb; --mute:#9db8d0; --accent:#6fd0ff; --warn:#ffb454; --bad:#ff6b6b; --ok:#7be0a4; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+main { max-width: 760px; margin: 0 auto; padding: 16px 16px 96px; }
+h1 { font-size: 1.5rem; margin: 8px 0 2px; } h2 { font-size: 1.1rem; margin: 0 0 8px; }
+.sub { color: var(--mute); margin: 0 0 16px; }
+.card { background: var(--card); border-radius: 14px; padding: 16px; margin: 12px 0; }
+.row { display:flex; gap:12px; flex-wrap:wrap; align-items:center; }
+.grid { display:grid; grid-template-columns: repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
+label { display:flex; flex-direction:column; font-size:.85rem; color:var(--mute); gap:4px; }
+input, select, button { font:inherit; border-radius:10px; border:1px solid #2b5883; background:#0e2d4d; color:var(--ink); padding:10px 12px; }
+input[type=range] { padding:0; }
+button { cursor:pointer; background:var(--accent); color:#04243b; border:none; font-weight:600; }
+button.ghost { background:transparent; color:var(--accent); border:1px solid var(--accent); }
+button:disabled { opacity:.5; cursor:default; }
+.headline { font-size:1.35rem; font-weight:700; }
+.big { font-size:2.4rem; font-weight:800; color:var(--warn); }
+.part { display:flex; justify-content:space-between; gap:8px; padding:8px 0; border-top:1px solid #1d4a75; }
+.part:first-child { border-top:none; }
+.mute { color:var(--mute); } .small { font-size:.85rem; }
+.pill { display:inline-block; padding:2px 8px; border-radius:99px; font-size:.75rem; background:#0e2d4d; color:var(--mute); }
+.pill.llm { color:var(--ok); } .pill.fb { color:var(--warn); }
+.notice { border-left:4px solid var(--warn); padding:8px 12px; background:#0e2d4d; border-radius:8px; font-size:.9rem; }
+nav { position:fixed; bottom:0; left:0; right:0; display:flex; background:#071a2e; border-top:1px solid #1d4a75; }
+nav button { flex:1; background:transparent; color:var(--mute); border-radius:0; padding:16px 8px; }
+nav button.on { color:var(--accent); border-top:3px solid var(--accent); }
+.arena { position:relative; height:320px; background:#0e2d4d; border-radius:14px; overflow:hidden; touch-action:manipulation; user-select:none; }
+.target { position:absolute; width:64px; height:64px; margin:-32px 0 0 -32px; border-radius:50%; background:var(--accent); border:4px solid #fff; }
+ul { padding-left: 20px; margin: 6px 0; }
+.feed li { margin-bottom: 6px; }
