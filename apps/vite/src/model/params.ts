@@ -112,6 +112,8 @@ export interface Conditions {
   /** Wind at 10 m, m/s (what weather services report). */
   windMs: number;
   wet: boolean;
+  /** If set while wet, gear was dry until this many minutes after stepping out. */
+  wetFromMin?: number;
   gloves: Gloves;
   boots: Boots;
   headwear: Headwear;

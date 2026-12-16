@@ -35,6 +35,7 @@ interface Props {
   elapsedMin: number;
   outside: boolean;
   onToggleOutside: () => void;
+  onGotWet: () => void;
   advice: AdviceResult | null;
   adviceLoading: boolean;
   onSpeak: () => void;
@@ -91,8 +92,14 @@ export function ForecastScreen(p: Props) {
           <button className={`btn ${p.outside ? 'ghost' : 'primary'}`} onClick={p.onToggleOutside}>
             <Icon name="door" /> {p.outside ? "I'm back inside" : "I'm heading out"}
           </button>
+          {p.outside && !p.conditions.wet && (
+            <button className="btn ghost" onClick={p.onGotWet}><Icon name="drop" /> I just got wet</button>
+          )}
           <button className="btn ghost" onClick={p.onShare}><Icon name="share" /> Share my forecast</button>
         </div>
+        {p.outside && p.conditions.wet && p.conditions.wetFromMin != null && (
+          <div className="wet-note">Wet since minute {p.conditions.wetFromMin}. The times above already count it.</div>
+        )}
       </section>
 
       <section className="slab reveal" style={{ animationDelay: '60ms' }}>
@@ -335,7 +342,7 @@ function Controls({ c, set, units, onWeather }: { c: Conditions; set: (p: Partia
         </div>
       </div>
       <div className="control">
-        <Switch label="Wet gloves or socks" desc="Snow, sweat or rain soaking through" checked={c.wet} onChange={(wet) => set({ wet })} />
+        <Switch label="Wet gloves or socks" desc="Snow, sweat or rain soaking through" checked={c.wet} onChange={(wet) => set({ wet, wetFromMin: undefined })} />
       </div>
       <div className="control"><span className="lbl">Hands</span><Seg label="Gloves" value={c.gloves} options={GEAR_LABELS.gloves} onChange={(gloves) => set({ gloves })} /></div>
       <div className="control"><span className="lbl">Feet</span><Seg label="Boots" value={c.boots} options={GEAR_LABELS.boots} onChange={(boots) => set({ boots })} /></div>

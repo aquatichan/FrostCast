@@ -56,6 +56,7 @@ const paths: Record<string, ReactNode> = {
   play: <><path d="M7 4l13 8-13 8z" /></>,
   stop: <><rect x="6" y="6" width="12" height="12" rx="2" /></>,
   door: <><path d="M14 3H6v18h8M10 12h10M17 9l3 3-3 3" /></>,
+  drop: <><path d="M12 3c3.5 4.5 6 7.8 6 11a6 6 0 0 1-12 0c0-3.2 2.5-6.5 6-11z" /></>,
   plan: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4M7 14h3M7 17h6" /></>,
   plus: <><path d="M12 5v14M5 12h14" /></>,
   x: <><path d="M6 6l12 12M18 6L6 18" /></>,

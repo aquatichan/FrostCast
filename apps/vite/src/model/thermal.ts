@@ -97,6 +97,9 @@ export function simulatePart(
   const steps = Math.round((opts.minutes * 60) / dt);
   const perMin = Math.round(60 / dt);
   const U = outwardConductance(part, c, d);
+  // Got wet partway through: dry conductance until then, wet after.
+  const wetStep = c.wet && c.wetFromMin != null && c.wetFromMin > 0 ? Math.round((c.wetFromMin * 60) / dt) : 0;
+  const Udry = wetStep ? outwardConductance(part, { ...c, wet: false }, d) : U;
   const act = ACTIVITY_PERF[c.activity];
   const wWarm = s.wWarm * d.perfusion * act;
   // Activity also keeps vessels more open at a given skin temperature.
@@ -117,7 +120,7 @@ export function simulatePart(
     const w = wWarm * (floorFrac + (1 - floorFrac) * x * x);
     const qBlood = w * (BLOOD_C - Tc);
     const qCs = s.Kcs * (Tc - Ts);
-    const qOut = U * (Ts - air);
+    const qOut = (i <= wetStep ? Udry : U) * (Ts - air);
     Tc += ((qBlood - qCs) * dt) / s.Cc;
     Ts += ((qCs - qOut) * dt) / s.Cs;
     if (Ts < air) Ts = air;

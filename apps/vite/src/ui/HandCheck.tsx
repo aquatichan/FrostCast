@@ -5,7 +5,6 @@ import { NUDGE, TAP_MAP } from '../model/estimator';
 import { histogram, welch } from '../model/stats';
 import { num, pct, temp, THIN } from '../fmt';
 import { Icon } from './bits';
-import { GRID, LegendKey, SURFACE } from './chart';
 import type { UnitSystem } from '../services';
 
 const TARGET_R = 28; // px; 56 px targets are bigger than Apple's 44 pt minimum
@@ -348,36 +347,22 @@ function Box({ k, v, sub, tone }: { k: string; v: string; sub?: string; tone?: '
 }
 
 function CheckHistory({ checks, units }: { checks: Props['checks']; units: UnitSystem }) {
-  const W = 1000, H = 190, L = 48, R = 30, T = 12, B = 12;
-  const n = checks.length;
-  const x = (i: number) => (n === 1 ? (L + W - R) / 2 : L + 30 + (i / (n - 1)) * (W - L - R - 60));
-  const yMax = Math.max(0.3, ...checks.flatMap((c) => [c.observedDrop, c.expectedDrop])) + 0.05;
-  const yMin = Math.min(0, ...checks.map((c) => c.observedDrop)) - 0.02;
-  const y = (v: number) => T + ((yMax - v) / (yMax - yMin)) * (H - T - B);
+  const say = { faster: 'Your hands are cooling faster than forecast. Warnings now come sooner.', slower: 'Your hands are staying warmer than forecast. Warnings now come later.', 'as-forecast': 'Your hands match the forecast.' } as const;
   return (
     <section className="slab reveal">
-      <h2>Hand checks so far <span className="hint">observed vs model-expected score drop</span></h2>
-      <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: 'auto' }} role="img" aria-label="Observed and expected score drop per check">
-        <g className="axis">
-          {[0, 0.1, 0.2, 0.3, 0.4, 0.5].filter((v) => v <= yMax && v >= yMin).map((v) => (
-            <g key={v}><line x1={L} x2={W - R} y1={y(v)} y2={y(v)} stroke={GRID} /><text x={L - 6} y={y(v) + 4} textAnchor="end" style={{ font: '11px var(--mono)', fill: 'var(--ink-3)' }}>{v * 100}%</text></g>
-          ))}
-        </g>
+      <h2>Hand checks so far</h2>
+      <ol className="check-list">
         {checks.map((c, i) => (
-          <g key={c.at}>
-            <rect x={x(i) - 10} y={y(c.expectedDrop + TAP_MAP.NOISE)} width={20} height={y(c.expectedDrop - TAP_MAP.NOISE) - y(c.expectedDrop + TAP_MAP.NOISE)} fill="rgba(29,99,176,.15)" rx={4} />
-            <line x1={x(i) - 10} x2={x(i) + 10} y1={y(c.expectedDrop)} y2={y(c.expectedDrop)} stroke="var(--glacier)" strokeWidth={2} />
-            <circle cx={x(i)} cy={y(c.observedDrop)} r={5} fill={c.verdict === 'faster' ? 'var(--frost)' : c.verdict === 'slower' ? 'var(--ok)' : 'var(--ink)'} stroke={SURFACE} strokeWidth={2}><title>{`Check ${i + 1}: observed ${pct(c.observedDrop)}, expected ${pct(c.expectedDrop)}`}</title></circle>
-          </g>
+          <li key={c.at} className={`v-${c.verdict}`}>
+            <span className="mono">{new Date(c.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span>
+            <span>{say[c.verdict as keyof typeof say] ?? c.verdict}</span>
+            <span className="muted mono">score down {pct(c.observedDrop)}, expected {pct(c.expectedDrop)}</span>
+            <span className="sr-only">Check {i + 1}</span>
+          </li>
         ))}
-      </svg>
-      <div className="legend chart-legend">
-        <LegendKey kind="line" color="var(--glacier)" label="Expected drop at the model's finger temperature" />
-        <LegendKey kind="band" color="rgba(29,99,176,.15)" label="Noise band" />
-        <LegendKey kind="dot" color="var(--frost)" label="Cooling faster" />
-        <LegendKey kind="dot" color="var(--ok)" label="Slower" />
-        <LegendKey kind="dot" color="var(--ink)" label="As forecast" />
-      </div>
+      </ol>
+      <details className="more">
+        <summary>Show the numbers</summary>
       <div className="table-wrap">
         <table>
           <thead><tr><th>#</th><th>When</th><th>Model finger P50</th><th>Expected drop</th><th>Observed</th><th>Multiplier</th></tr></thead>
@@ -395,6 +380,7 @@ function CheckHistory({ checks, units }: { checks: Props['checks']; units: UnitS
           </tbody>
         </table>
       </div>
+      </details>
       <p className="footnote">The noise band is ±{pct(TAP_MAP.NOISE, 0)}: a check inside it doesn't move your personal multiplier. Each dot is one check, oldest on the left.</p>
     </section>
   );

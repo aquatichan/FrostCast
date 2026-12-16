@@ -9,8 +9,8 @@ import type { Personal } from '../model/forecast';
 import { windChillF } from '../model/stats';
 import { fromF, toF, toMph, type UnitSystem } from '../services';
 import { mins, num, pct, temp, tempDelta, wind, THIN } from '../fmt';
-import { useNarrow } from './bits';
-import { GRID, LegendKey, RefLine, SURFACE, Tip, barPath, useHoverX } from './chart';
+
+import { GRID, RefLine, SURFACE, Tip, useHoverX } from './chart';
 
 export const PART_COLOR: Record<PartId, string> = { hands: '#257de0', feet: '#e76624', ears: '#00b894', nose: '#e8ac00' };
 
@@ -61,19 +61,19 @@ export function StatsScreen(p: Props) {
       </section>
 
       <section className="slab reveal span-all">
-        <h2>Share of people past each threshold <span className="hint">hover or drag to read values</span></h2>
+        <h2>Out of 100 people dressed like you <span className="hint">drag to change the time</span></h2>
         <PastChart fc={fc} elapsedMin={p.outside ? p.elapsedMin : null} />
       </section>
 
       <section className="slab reveal span-all">
-        <h2>Skin temperature by body part <span className="hint">P10–P90 band and P50 line</span></h2>
+        <h2>How cold each part gets <span className="hint">typical person · hover for numbers</span></h2>
         <div className="multiples">
           {PARTS.map((part) => <SkinPanel key={part} part={part} fc={fc} units={units} elapsedMin={p.outside ? p.elapsedMin : null} focus={p.focusPart === part} />)}
         </div>
       </section>
 
       <section className="slab reveal span-all">
-        <h2>What moves the forecast <span className="hint">typical person, one input at a time</span></h2>
+        <h2>What would change it most <span className="hint">minutes gained or lost, one change at a time</span></h2>
         <Tornado sens={sens} units={units} />
       </section>
 
@@ -213,67 +213,37 @@ function niceSpan(maxNeeded: number) {
 }
 
 function PastChart({ fc, elapsedMin }: { fc: Forecast; elapsedMin: number | null }) {
-  const narrow = useNarrow();
-  const W = narrow ? 380 : 900, H = narrow ? 260 : 300, L = 50, R = 30, T = 14, B = 30;
-  const finite = PARTS.flatMap((p) => [fc.parts[p].impairStats.p90, fc.parts[p].frostStats.p90]).filter(isFinite);
-  const span = niceSpan(Math.max(30, ...finite, elapsedMin ?? 0));
-  const x = (m: number) => L + (m / span) * (W - L - R);
-  const y = (f: number) => T + (1 - f) * (H - T - B);
-  const { hx, props } = useHoverX(W);
-  const hover = hx == null ? null : Math.max(0, Math.min(span, Math.round(((hx - L) / (W - L - R)) * span)));
-  const path = (arr: Float32Array) => `M${Array.from({ length: span + 1 }, (_, m) => `${x(m).toFixed(1)},${y(arr[m]).toFixed(1)}`).join('L')}`;
-  const m = hover ?? (elapsedMin != null && elapsedMin <= span ? Math.round(elapsedMin) : span);
+  const finite = PARTS.flatMap((p) => [fc.parts[p].impairStats.p50, fc.parts[p].frostStats.p50]).filter(isFinite);
+  const max = niceSpan(Math.max(30, ...finite, elapsedMin ?? 0));
+  const [m, setM] = useState(() => Math.min(max, elapsedMin != null ? Math.round(elapsedMin) : 30));
+  const mm = Math.min(m, max);
   return (
-    <div className="chart-wrap">
-      <div>
-        <div className="legend chart-legend">
-          {PARTS.map((part) => <LegendKey key={part} kind="line" color={PART_COLOR[part]} label={PART_SPECS[part].label} />)}
-          <LegendKey kind="line" color="var(--ink-2)" label="frostbite risk" />
-          <LegendKey kind="dash" color="var(--ink-2)" label="impaired" />
-        </div>
-        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Share of simulated people past each threshold over time" {...props}>
-          <g className="axis">
-            {[0, 0.25, 0.5, 0.75, 1].map((f) => (
-              <g key={f}><line x1={L} x2={W - R} y1={y(f)} y2={y(f)} stroke={GRID} /><text x={L - 6} y={y(f) + 4} textAnchor="end">{f * 100}%</text></g>
-            ))}
-            {minuteTicks(span).map((t) => <text key={t} x={x(t)} y={H - 8} textAnchor="middle">{t}{t === span ? `${THIN}min` : ''}</text>)}
-          </g>
-          {PARTS.map((part) => (
-            <g key={part}>
-              <path d={path(fc.parts[part].pastImpair)} fill="none" stroke={PART_COLOR[part]} strokeWidth={2} strokeDasharray="6 4" strokeLinecap="round" opacity={0.8} />
-              <path d={path(fc.parts[part].pastFrost)} fill="none" stroke={PART_COLOR[part]} strokeWidth={2} strokeLinejoin="round" />
-            </g>
-          ))}
-          {elapsedMin != null && elapsedMin <= span && (
-            <g>
-              <line x1={x(elapsedMin)} x2={x(elapsedMin)} y1={T} y2={H - B} stroke="var(--ink-2)" />
-              <text className="now-label" x={x(elapsedMin) + 4} y={T + 10}>you, now</text>
-            </g>
-          )}
-          <line x1={x(m)} x2={x(m)} y1={T} y2={H - B} stroke="var(--ink)" strokeOpacity={hover != null ? 0.35 : 0} pointerEvents="none" />
-          {hover != null && PARTS.map((part) => (
-            <g key={part} pointerEvents="none">
-              <circle cx={x(m)} cy={y(fc.parts[part].pastImpair[m])} r={3.5} fill={SURFACE} stroke={PART_COLOR[part]} strokeWidth={2} />
-              <circle cx={x(m)} cy={y(fc.parts[part].pastFrost[m])} r={4} fill={PART_COLOR[part]} stroke={SURFACE} strokeWidth={2} />
-            </g>
-          ))}
-        </svg>
+    <div className="people">
+      <label className="people-slider">
+        <span>After <b className="mono">{mm}{THIN}min</b> outside</span>
+        <input type="range" min={0} max={max} step={1} value={mm} onChange={(e) => setM(+e.target.value)} aria-label="Minutes outside" />
+      </label>
+      <div className="legend chart-legend">
+        <span><i className="pd fine" />fine</span>
+        <span><i className="pd numb" />numb or clumsy</span>
+        <span><i className="pd frost" />frostbite risk</span>
       </div>
-      <div className="readout">
-        <div className="readout-head">At <b className="mono">{m}{THIN}min</b>{hover == null ? ' · hover the chart to move' : ''}</div>
-        <table>
-          <thead><tr><th></th><th>Impaired</th><th>Frostbite risk</th></tr></thead>
-          <tbody>
-            {PARTS.map((part) => (
-              <tr key={part}>
-                <td><Dot part={part} />{PART_SPECS[part].label}</td>
-                <td className="num">{pct(fc.parts[part].pastImpair[m], 1)}</td>
-                <td className="num"><b>{pct(fc.parts[part].pastFrost[m], 1)}</b></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <ul className="people-list">
+        {PARTS.map((part) => {
+          const imp = fc.parts[part].pastImpair[mm], fr = fc.parts[part].pastFrost[mm];
+          const nF = Math.round(fr * 100), nI = Math.max(nF, Math.round(imp * 100));
+          return (
+            <li key={part}>
+              <div className="people-head"><b>{PART_SPECS[part].label}</b>
+                <span>{nI === 0 ? 'everyone fine' : <><b>{nI}</b> of 100 numb or clumsy{nF > 0 ? <>, <b className="fr">{nF}</b> at frostbite risk</> : ''}</>}</span>
+              </div>
+              <div className="pdots" role="img" aria-label={`${PART_SPECS[part].label}: ${nI} of 100 numb or clumsy, ${nF} at frostbite risk`}>
+                {Array.from({ length: 100 }, (_, i) => <i key={i} className={`pd ${i < nF ? 'frost' : i < nI ? 'numb' : 'fine'}`} />)}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }
@@ -310,16 +280,15 @@ function SkinPanel({ part, fc, units, elapsedMin, focus }: { part: PartId; fc: F
           {ticks.map((t) => <g key={t}><line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke={GRID} /><text x={L - 5} y={y(t) + 4} textAnchor="end">{deg(t)}</text></g>)}
           {minuteTicks(span).map((m) => <text key={m} x={x(m)} y={H - 6} textAnchor="middle">{m}{m === span ? `${THIN}min` : ''}</text>)}
         </g>
-        <path d={`M${pts(hi).join('L')}L${pts(lo).reverse().join('L')}Z`} fill={PART_COLOR[part]} opacity={0.14} />
-        <RefLine x1={L} x2={W - R} y={y(imp)} label={`impaired ${deg(imp)}`} />
-        <RefLine x1={L} x2={W - R} y={y(FROSTBITE_C)} label={`frostbite ${deg(FROSTBITE_C)}`} below={close} />
+        <RefLine x1={L} x2={W - R} y={y(imp)} label={`numb below ${deg(imp)}`} />
+        <RefLine x1={L} x2={W - R} y={y(FROSTBITE_C)} label={`freezes below ${deg(FROSTBITE_C)}`} below={close} />
         <path d={`M${pts(mid).join('L')}`} fill="none" stroke={PART_COLOR[part]} strokeWidth={2} strokeLinejoin="round" />
         {now != null && <circle cx={x(now)} cy={y(mid[now])} r={4.5} fill="var(--ink)" stroke={SURFACE} strokeWidth={2} />}
         {hm != null && (
           <g pointerEvents="none">
             <line x1={x(hm)} x2={x(hm)} y1={T} y2={H - B} stroke="var(--ink)" strokeOpacity={0.35} />
             <circle cx={x(hm)} cy={y(mid[hm])} r={4} fill={PART_COLOR[part]} stroke={SURFACE} strokeWidth={2} />
-            <Tip x={x(hm)} y={T} minX={L} maxX={W - R} lines={[`${hm} min`, `P50 ${deg(mid[hm])}`, `${deg(lo[hm])} to ${deg(hi[hm])}`]} />
+            <Tip x={x(hm)} y={T} minX={L} maxX={W - R} lines={[`after ${hm} min`, `skin ${deg(mid[hm])}`]} />
           </g>
         )}
       </svg>
@@ -329,59 +298,30 @@ function SkinPanel({ part, fc, units, elapsedMin, focus }: { part: PartId; fc: F
 
 function Tornado({ sens, units }: { sens: ReturnType<typeof sensitivity>; units: UnitSystem }) {
   const [metric, setMetric] = useState<'handsImpair' | 'earliestFrost'>('handsImpair');
-  const narrow = useNarrow();
   const H_CAP = 240;
   const v = (m: SensMetric) => Math.min(H_CAP, m[metric]);
   const base = v(sens.base);
-  const rows = sens.rows
-    .map((r) => ({ ...r, dn: r.down ? v(r.down.m) - base : null, upd: r.up ? v(r.up.m) - base : null }))
-    .sort((a, b) => Math.max(Math.abs(b.dn ?? 0), Math.abs(b.upd ?? 0)) - Math.max(Math.abs(a.dn ?? 0), Math.abs(a.upd ?? 0)));
-  const maxAbs = Math.max(1, ...rows.flatMap((r) => [Math.abs(r.dn ?? 0), Math.abs(r.upd ?? 0)]));
-  const W = narrow ? 360 : 900, labelW = narrow ? 96 : 170, rowH = 30, T = 24;
-  const H = T + rows.length * rowH + 8;
-  const cx = labelW + (W - labelW) / 2;
-  const sx = (d: number) => (d / maxAbs) * ((W - labelW) / 2 - (narrow ? 70 : 150));
   const lbl = (l: string) => (units === 'us' ? l.replace('−5 °C', `−9${THIN}°F`).replace('+5 °C', `+9${THIN}°F`).replace('+3 m/s', `+6.7${THIN}mph`).replace('−3 m/s', `−6.7${THIN}mph`) : l);
-  const baseLabel = metric === 'handsImpair' ? 'clumsy hands' : `earliest frostbite risk (${PART_SPECS[sens.base.earliestPart].label.toLowerCase()})`;
-  const fmtD = (d: number) => `${d > 0 ? '+' : ''}${num(d, 1)}`;
+  const items = sens.rows.flatMap((r) => [r.down, r.up].filter(Boolean).map((o) => ({
+    factor: r.factor, label: lbl(o!.label), d: v(o!.m) - base, capped: o!.m[metric] >= H_CAP,
+  }))).filter((x) => Math.abs(x.d) >= 0.5);
+  const helps = items.filter((x) => x.d > 0).sort((a, b) => b.d - a.d);
+  const hurts = items.filter((x) => x.d < 0).sort((a, b) => a.d - b.d);
+  const what = metric === 'handsImpair' ? 'clumsy hands' : 'the first frostbite risk';
+  const row = (x: (typeof items)[number], i: number) => (
+    <li key={i}><span>{x.factor}: <b>{x.label}</b></span><span className="mono">{x.d > 0 ? '+' : '−'}{mins(Math.abs(x.d))}{THIN}min{x.capped ? '+' : ''}</span></li>
+  );
   return (
     <>
-      <div className="seg" style={{ maxWidth: 520, marginBottom: 10 }}>
+      <div className="seg" style={{ maxWidth: 520, marginBottom: 12 }}>
         <button aria-pressed={metric === 'handsImpair'} onClick={() => setMetric('handsImpair')}>Clumsy hands</button>
-        <button aria-pressed={metric === 'earliestFrost'} onClick={() => setMetric('earliestFrost')}>Earliest frostbite risk</button>
+        <button aria-pressed={metric === 'earliestFrost'} onClick={() => setMetric('earliestFrost')}>Frostbite risk</button>
       </div>
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Sensitivity of the forecast to each input" className="tornado">
-        <text x={cx} y={14} textAnchor="middle" className="tlabel">{narrow ? `baseline ${mins(base)}${THIN}min · ← earlier | later →` : `baseline ${mins(base)}${THIN}min to ${baseLabel} · ← earlier | later →`}</text>
-        <line x1={cx} x2={cx} y1={T - 4} y2={H} stroke="var(--ink)" />
-        {rows.map((r, i) => {
-          const yy = T + i * rowH;
-          const bar = (d: number | null, label: string | undefined, capped: boolean) => {
-            if (d == null || !label) return null;
-            const w = sx(d);
-            const x0 = w < 0 ? cx + w : cx;
-            return (
-              <g>
-                <path d={barPath(cx, cx + (Math.abs(w) < 1.5 ? Math.sign(w || 1) * 1.5 : w), yy + 6, 16)} fill={d < 0 ? 'var(--frost)' : 'var(--glacier)'} opacity={0.85} />
-                <text x={w < 0 ? x0 - 4 : cx + Math.abs(w) + 4} y={yy + 18} textAnchor={w < 0 ? 'end' : 'start'} className="tval">
-                  {lbl(label)} {capped ? '≥240' : fmtD(d)}
-                </text>
-              </g>
-            );
-          };
-          return (
-            <g key={r.factor}>
-              <text x={0} y={yy + 18} className="tlabel">{r.factor}</text>
-              {Math.abs(r.dn ?? 0) < 0.05 && Math.abs(r.upd ?? 0) < 0.05
-                ? <text x={cx + 6} y={yy + 18} className="tval">no change{narrow ? '' : ` (${[r.down?.label, r.up?.label].filter(Boolean).map((l) => lbl(l!)).join(' / ')})`}</text>
-                : <>
-                  {bar(r.dn, r.down?.label, !!r.down && r.down.m[metric] >= H_CAP)}
-                  {bar(r.upd, r.up?.label, !!r.up && r.up.m[metric] >= H_CAP)}
-                </>}
-            </g>
-          );
-        })}
-      </svg>
-      <p className="footnote">Bars show the change in minutes for a typical person when one input moves one notch, others held fixed. Ranked by largest effect. Values beyond {H_CAP}{THIN}min are capped.</p>
+      <p className="plain-sub" style={{ marginBottom: 12 }}>Right now a typical person gets {what} after about <b>{mins(base)}{THIN}min</b>{base >= H_CAP ? '+' : ''}.</p>
+      <div className="effects">
+        <div><h3>Gives you more time</h3>{helps.length ? <ul className="effect-list good">{helps.map(row)}</ul> : <p className="muted">Nothing on the list helps much.</p>}</div>
+        <div><h3>Takes time away</h3>{hurts.length ? <ul className="effect-list bad">{hurts.map(row)}</ul> : <p className="muted">Nothing on the list makes it worse.</p>}</div>
+      </div>
     </>
   );
 }

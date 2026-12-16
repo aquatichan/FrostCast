@@ -197,8 +197,16 @@ export default function App() {
     if (!speak(text)) setToast('Speech is not available on this device');
   };
   const toggleOutside = () => {
-    if (s.outsideSince) { set({ outsideSince: null }); setToast('Welcome back. Timer stopped.'); }
+    if (s.outsideSince) { set({ outsideSince: null, conditions: { ...s.conditions, wetFromMin: undefined } }); setToast('Welcome back. Timer stopped.'); }
     else { setNow(Date.now()); set({ outsideSince: Date.now() }); if (s.voice) speak('Timer started. I will warn you at 10 and 5 minutes.'); }
+  };
+
+  const gotWet = () => {
+    const at = Math.round(elapsedMin);
+    set({ conditions: { ...s.conditions, wet: true, wetFromMin: at }, conditionsFromWeather: false });
+    const msg = 'Got it. Forecast updated for wet gear. Warnings will come sooner.';
+    setToast(msg);
+    if (s.voice) speak(msg);
   };
 
   const onFinish = (session: TapSession, score: TapScore): EstimatorUpdate | null => {
@@ -245,7 +253,7 @@ export default function App() {
         {tab === 'forecast' && (
           <ForecastScreen
             fc={fc} views={views} conditions={s.conditions} setConditions={setConditions} units={s.units}
-            elapsedMin={elapsedMin} outside={!!s.outsideSince} onToggleOutside={toggleOutside}
+            elapsedMin={elapsedMin} outside={!!s.outsideSince} onToggleOutside={toggleOutside} onGotWet={gotWet}
             advice={advice} adviceLoading={adviceLoading} onSpeak={onSpeak} onShare={onShare}
             onWeather={() => loadWeather(false)} weatherNote={weatherNote} perfusionMult={s.perfusionMult}
             onOpenPart={(part) => { setFocusPart(part); setTab('stats'); }} pending={pending}
