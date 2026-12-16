@@ -8,6 +8,7 @@ import type { AdviceResult } from '../advice/client';
 import { fmtTemp, fmtWind, fromF, fromMph, tempUnit, toF, toMph, windUnit, type UnitSystem } from '../services';
 import { Icon, Seg, Switch, fmtRange, urgencyOf, useNarrow } from './bits';
 import { LowPolyFigure, tempColor } from './LowPolyFigure';
+import { GRID, RefLine, SURFACE, Tip, useHoverX } from './chart';
 
 export interface PartView { part: PartId; impair: Band; frost: Band; impairStats: TimeStats; frostStats: TimeStats }
 
@@ -105,12 +106,12 @@ export function ForecastScreen(p: Props) {
       </section>
 
       <section className="slab reveal timeline" style={{ animationDelay: '180ms' }}>
-        <h2>Timeline <span className="hint">shaded = middle 80%, tick = median</span></h2>
+        <h2>How long until… <span className="hint">typical person, from when you step out</span></h2>
         <Timeline views={views} />
       </section>
 
       <section className="slab reveal curve" style={{ animationDelay: '240ms' }}>
-        <h2>Finger skin temperature <span className="hint">forecast from when you step out</span></h2>
+        <h2>How cold your fingers get <span className="hint">typical person · hover for numbers</span></h2>
         <HandCurve fc={p.fc} elapsedMin={p.outside ? p.elapsedMin : null} units={units} />
       </section>
 
@@ -246,65 +247,27 @@ function Stat({ k, v, sub }: { k: string; v: string; sub?: string }) {
 
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
-function axisMax(values: number[]) {
-  const finite = values.filter(isFinite);
-  const m = finite.length ? Math.max(...finite) : 60;
-  for (const step of [30, 60, 90, 120, 180, 240]) if (m <= step) return step;
-  return HORIZON_MIN;
-}
-
 function Timeline({ views }: { views: Record<PartId, PartView> }) {
-  const max = axisMax(PARTS.flatMap((p) => [views[p].impair.hi, views[p].frost.hi, views[p].frost.lo, views[p].impair.lo]));
-  const narrow = useNarrow();
-  const W = narrow ? 380 : 640, L = 62, R = 34, rowH = 38, top = 8;
-  const H = top + rowH * PARTS.length + 26;
-  const x = (m: number) => L + (Math.min(m, max) / max) * (W - L - R);
-  const ticks = minuteTicks(max);
-  const bandRect = (b: Band, y: number, fill: string, stroke: string, key: string) => {
-    if (!isFinite(b.lo)) return null;
-    const x0 = x(b.lo), x1 = isFinite(b.hi) ? x(b.hi) : W - R;
-    return (
-      <g key={key}>
-        <rect x={x0} y={y} width={Math.max(3, x1 - x0)} height={12} rx={3} fill={fill} />
-        {isFinite(b.mid) && b.mid <= max && <rect x={x(b.mid) - 1.5} y={y - 3} width={3} height={18} rx={1.5} fill={stroke} />}
-      </g>
-    );
-  };
+  const say = (b: Band) => (isFinite(b.mid) ? `about ${mins(b.mid)}${THIN}min` : isFinite(b.lo) ? 'over 4 h for most people' : 'not within 4 h');
+  const tone = (b: Band) => (!isFinite(b.mid) ? 'calm' : b.mid < 15 ? 'soon' : b.mid < 60 ? 'mid' : 'calm');
+  const order = [...PARTS].sort((a, b) => Math.min(views[a].impair.mid, views[a].frost.mid) - Math.min(views[b].impair.mid, views[b].frost.mid));
   return (
-    <>
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Timeline of forecast ranges for each body part">
-        <g className="axis">
-          {ticks.map((t) => (
-            <g key={t}>
-              <line x1={x(t)} x2={x(t)} y1={top} y2={H - 22} stroke="rgba(11,36,66,.1)" />
-              <text x={x(t)} y={H - 6} textAnchor="middle">{t}{t === max ? `${THIN}min` : ''}</text>
-            </g>
-          ))}
-        </g>
-        {PARTS.map((p, i) => {
-          const y = top + i * rowH;
-          return (
-            <g key={p}>
-              <text className="label" x={0} y={y + 22}>{PART_SPECS[p].label}</text>
-              {bandRect(views[p].impair, y + 6, 'rgba(29,99,176,.32)', 'var(--glacier)', 'i')}
-              {bandRect(views[p].frost, y + 20, 'rgba(224,83,58,.32)', 'var(--frost-ink)', 'f')}
-              {!isFinite(views[p].frost.lo) && <text x={W - R} y={y + 30} textAnchor="end" style={{ font: '11px var(--mono)', fill: 'var(--ink-3)' }}>no frostbite risk ≤ 4 h</text>}
-            </g>
-          );
-        })}
-      </svg>
-      <div className="legend">
-        <span><i style={{ background: 'rgba(29,99,176,.5)' }} />Clumsy hands / numbness</span>
-        <span><i style={{ background: 'rgba(224,83,58,.5)' }} />Frostbite risk (skin near freezing)</span>
-      </div>
-    </>
+    <ul className="part-times">
+      {order.map((p) => (
+        <li key={p}>
+          <b>{PART_SPECS[p].label}</b>
+          <span className={`pt-cell t-${tone(views[p].impair)}`}><small>Gets numb or clumsy</small>{say(views[p].impair)}</span>
+          <span className={`pt-cell t-${tone(views[p].frost)}`}><small>Frostbite risk</small>{say(views[p].frost)}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
 function HandCurve({ fc, elapsedMin, units }: { fc: Forecast; elapsedMin: number | null; units: UnitSystem }) {
-  const { lo, mid, hi } = fc.handCurve;
+  const { lo, mid } = fc.handCurve;
   const narrow = useNarrow();
-  const W = narrow ? 380 : 640, H = narrow ? 230 : 240, L = 46, R = 26, T = 12, B = 26;
+  const W = narrow ? 380 : 640, H = narrow ? 230 : 240, L = 46, R = 16, T = 12, B = 26;
   // Show until the median curve flattens out, at least 30 min.
   let span = 30;
   for (const s of [30, 60, 90, 120, 180, 240]) { span = s; if (s >= 240 || Math.abs(mid[s] - mid[Math.min(240, s + 30)]) < 0.4) break; }
@@ -313,33 +276,38 @@ function HandCurve({ fc, elapsedMin, units }: { fc: Forecast; elapsedMin: number
   const yMin = Math.min(-5, Math.floor(Math.min(...Array.from(lo.slice(0, span + 1))) / 5) * 5);
   const x = (m: number) => L + (m / span) * (W - L - R);
   const y = (t: number) => T + ((yMax - t) / (yMax - yMin)) * (H - T - B);
-  const pts = (arr: Float32Array) => Array.from({ length: span + 1 }, (_, m) => `${x(m)},${y(arr[m])}`);
-  const area = `M${pts(hi).join('L')}L${pts(lo).reverse().join('L')}Z`;
+  const pts = (arr: Float32Array) => Array.from({ length: span + 1 }, (_, m) => `${x(m).toFixed(1)},${y(arr[m]).toFixed(1)}`);
   const line = `M${pts(mid).join('L')}`;
   const lbl = (c: number) => `${fmtTemp(c, units)}${THIN}${tempUnit(units)}`;
   const yTicks = [30, 20, 10, 0, -10, -20, -30].filter((t) => t <= yMax && t >= yMin);
+  const { hx, props } = useHoverX(W);
+  const hm = hx == null ? null : Math.max(0, Math.min(span, Math.round(((hx - L) / (W - L - R)) * span)));
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Forecast finger skin temperature over time">
+    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Forecast finger skin temperature over time" className="curve-svg" {...props}>
       <g className="axis">
         {yTicks.map((t) => (
           <g key={t}>
-            <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke="rgba(11,36,66,.08)" />
+            <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke={GRID} />
             <text x={L - 6} y={y(t) + 4} textAnchor="end">{lbl(t)}</text>
           </g>
         ))}
         {minuteTicks(span).map((m) => <text key={m} x={x(m)} y={H - 6} textAnchor="middle">{m}{m === span ? `${THIN}min` : ''}</text>)}
       </g>
-      <line x1={L} x2={W - R} y1={y(15)} y2={y(15)} stroke="var(--glacier)" strokeDasharray="5 4" />
-      <text x={W - R} y={y(15) - 6} textAnchor="end" style={{ font: '500 12px var(--sans)', fill: 'var(--glacier)' }}>clumsy hands ({lbl(15)})</text>
-      <line x1={L} x2={W - R} y1={y(0)} y2={y(0)} stroke="var(--frost)" strokeDasharray="5 4" />
-      <text x={W - R} y={y(0) - 6} textAnchor="end" style={{ font: '500 12px var(--sans)', fill: 'var(--frost-ink)' }}>freezing ({lbl(0)})</text>
-      <path d={area} fill="var(--glacier)" opacity={0.2} />
-      <path d={line} fill="none" stroke="var(--ink)" strokeWidth="2" strokeLinejoin="round" />
+      <RefLine x1={L} x2={W - R} y={y(15)} label={`hands get clumsy below ${lbl(15)}`} />
+      <RefLine x1={L} x2={W - R} y={y(0)} label={`skin can freeze below ${lbl(0)}`} />
+      <path d={line} fill="none" stroke="var(--glacier)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
       {elapsedMin != null && elapsedMin <= span && (
         <g>
-          <line x1={x(elapsedMin)} x2={x(elapsedMin)} y1={T} y2={H - B} stroke="var(--ink)" strokeWidth="1.2" />
-          <circle cx={x(elapsedMin)} cy={y(mid[Math.round(elapsedMin)])} r={5} fill="var(--ink)" stroke="white" strokeWidth="2" />
-          <text x={x(elapsedMin) + 6} y={T + 10} style={{ font: '500 11px var(--mono)', fill: 'var(--ink)' }}>now</text>
+          <line x1={x(elapsedMin)} x2={x(elapsedMin)} y1={T} y2={H - B} stroke="var(--ink-2)" strokeWidth="1" />
+          <circle cx={x(elapsedMin)} cy={y(mid[Math.round(elapsedMin)])} r={5} fill="var(--ink)" stroke={SURFACE} strokeWidth="2" />
+          <text className="now-label" x={x(elapsedMin) + 6} y={T + 10}>you, now</text>
+        </g>
+      )}
+      {hm != null && (
+        <g pointerEvents="none">
+          <line x1={x(hm)} x2={x(hm)} y1={T} y2={H - B} stroke="var(--ink)" strokeOpacity={0.35} />
+          <circle cx={x(hm)} cy={y(mid[hm])} r={4} fill="var(--glacier)" stroke={SURFACE} strokeWidth={2} />
+          <Tip x={x(hm)} y={T + 4} minX={L} maxX={W - R} lines={[`after ${hm} min`, `fingers ${lbl(mid[hm])}`]} />
         </g>
       )}
     </svg>

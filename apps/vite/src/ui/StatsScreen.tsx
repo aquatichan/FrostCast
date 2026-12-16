@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Forecast, TimeStats } from '../model/forecast';
 import {
   BLOOD_C, CLUMSY_C, FROSTBITE_C, FROSTBITE_EARLY_C, GEAR_LABELS, H_RAD, PART_SPECS, PARTS, WIND_10M_TO_BODY,
@@ -10,8 +10,9 @@ import { windChillF } from '../model/stats';
 import { fromF, toF, toMph, type UnitSystem } from '../services';
 import { mins, num, pct, temp, tempDelta, wind, THIN } from '../fmt';
 import { useNarrow } from './bits';
+import { GRID, LegendKey, RefLine, SURFACE, Tip, barPath, useHoverX } from './chart';
 
-export const PART_COLOR: Record<PartId, string> = { hands: 'var(--glacier)', feet: 'var(--ok)', ears: '#b7791f', nose: 'var(--ink)' };
+export const PART_COLOR: Record<PartId, string> = { hands: '#257de0', feet: '#e76624', ears: '#00b894', nose: '#e8ac00' };
 
 interface Props {
   fc: Forecast;
@@ -213,59 +214,65 @@ function niceSpan(maxNeeded: number) {
 
 function PastChart({ fc, elapsedMin }: { fc: Forecast; elapsedMin: number | null }) {
   const narrow = useNarrow();
-  const W = narrow ? 380 : 900, H = narrow ? 260 : 300, L = 50, R = 34, T = 14, B = 30;
+  const W = narrow ? 380 : 900, H = narrow ? 260 : 300, L = 50, R = 30, T = 14, B = 30;
   const finite = PARTS.flatMap((p) => [fc.parts[p].impairStats.p90, fc.parts[p].frostStats.p90]).filter(isFinite);
   const span = niceSpan(Math.max(30, ...finite, elapsedMin ?? 0));
   const x = (m: number) => L + (m / span) * (W - L - R);
   const y = (f: number) => T + (1 - f) * (H - T - B);
-  const [hover, setHover] = useState<number | null>(null);
-  const svg = useRef<SVGSVGElement>(null);
-  const onMove = (e: React.PointerEvent) => {
-    const r = svg.current!.getBoundingClientRect();
-    const m = Math.round((((e.clientX - r.left) / r.width) * W - L) / (W - L - R) * span);
-    setHover(Math.max(0, Math.min(span, m)));
-  };
+  const { hx, props } = useHoverX(W);
+  const hover = hx == null ? null : Math.max(0, Math.min(span, Math.round(((hx - L) / (W - L - R)) * span)));
   const path = (arr: Float32Array) => `M${Array.from({ length: span + 1 }, (_, m) => `${x(m).toFixed(1)},${y(arr[m]).toFixed(1)}`).join('L')}`;
+  const m = hover ?? (elapsedMin != null && elapsedMin <= span ? Math.round(elapsedMin) : span);
   return (
     <div className="chart-wrap">
-      <svg ref={svg} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Share of simulated people past each threshold over time"
-        onPointerMove={onMove} onPointerDown={onMove} onPointerLeave={() => setHover(null)} style={{ touchAction: 'pan-y' }}>
-        <g className="axis">
-          {[0, 0.25, 0.5, 0.75, 1].map((f) => (
-            <g key={f}><line x1={L} x2={W - R} y1={y(f)} y2={y(f)} stroke="rgba(11,36,66,.08)" /><text x={L - 6} y={y(f) + 4} textAnchor="end">{f * 100}%</text></g>
-          ))}
-          {minuteTicks(span).map((m) => <text key={m} x={x(m)} y={H - 8} textAnchor="middle">{m}{m === span ? `${THIN}min` : ''}</text>)}
-        </g>
-        {PARTS.map((part) => (
-          <g key={part}>
-            <path d={path(fc.parts[part].pastImpair)} fill="none" stroke={PART_COLOR[part]} strokeWidth={2} strokeDasharray="6 4" opacity={0.85} />
-            <path d={path(fc.parts[part].pastFrost)} fill="none" stroke={PART_COLOR[part]} strokeWidth={2.6} />
+      <div>
+        <div className="legend chart-legend">
+          {PARTS.map((part) => <LegendKey key={part} kind="line" color={PART_COLOR[part]} label={PART_SPECS[part].label} />)}
+          <LegendKey kind="line" color="var(--ink-2)" label="frostbite risk" />
+          <LegendKey kind="dash" color="var(--ink-2)" label="impaired" />
+        </div>
+        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Share of simulated people past each threshold over time" {...props}>
+          <g className="axis">
+            {[0, 0.25, 0.5, 0.75, 1].map((f) => (
+              <g key={f}><line x1={L} x2={W - R} y1={y(f)} y2={y(f)} stroke={GRID} /><text x={L - 6} y={y(f) + 4} textAnchor="end">{f * 100}%</text></g>
+            ))}
+            {minuteTicks(span).map((t) => <text key={t} x={x(t)} y={H - 8} textAnchor="middle">{t}{t === span ? `${THIN}min` : ''}</text>)}
           </g>
-        ))}
-        {elapsedMin != null && elapsedMin <= span && <line x1={x(elapsedMin)} x2={x(elapsedMin)} y1={T} y2={H - B} stroke="var(--frost)" strokeWidth={1.5} />}
-        {hover != null && <line x1={x(hover)} x2={x(hover)} y1={T} y2={H - B} stroke="var(--ink)" strokeDasharray="2 3" />}
-      </svg>
+          {PARTS.map((part) => (
+            <g key={part}>
+              <path d={path(fc.parts[part].pastImpair)} fill="none" stroke={PART_COLOR[part]} strokeWidth={2} strokeDasharray="6 4" strokeLinecap="round" opacity={0.8} />
+              <path d={path(fc.parts[part].pastFrost)} fill="none" stroke={PART_COLOR[part]} strokeWidth={2} strokeLinejoin="round" />
+            </g>
+          ))}
+          {elapsedMin != null && elapsedMin <= span && (
+            <g>
+              <line x1={x(elapsedMin)} x2={x(elapsedMin)} y1={T} y2={H - B} stroke="var(--ink-2)" />
+              <text className="now-label" x={x(elapsedMin) + 4} y={T + 10}>you, now</text>
+            </g>
+          )}
+          <line x1={x(m)} x2={x(m)} y1={T} y2={H - B} stroke="var(--ink)" strokeOpacity={hover != null ? 0.35 : 0} pointerEvents="none" />
+          {hover != null && PARTS.map((part) => (
+            <g key={part} pointerEvents="none">
+              <circle cx={x(m)} cy={y(fc.parts[part].pastImpair[m])} r={3.5} fill={SURFACE} stroke={PART_COLOR[part]} strokeWidth={2} />
+              <circle cx={x(m)} cy={y(fc.parts[part].pastFrost[m])} r={4} fill={PART_COLOR[part]} stroke={SURFACE} strokeWidth={2} />
+            </g>
+          ))}
+        </svg>
+      </div>
       <div className="readout">
-        <div className="readout-head">{hover != null ? <>At <b className="mono">{hover}{THIN}min</b></> : <>At <b className="mono">{span}{THIN}min</b> (hover to move)</>}</div>
+        <div className="readout-head">At <b className="mono">{m}{THIN}min</b>{hover == null ? ' · hover the chart to move' : ''}</div>
         <table>
           <thead><tr><th></th><th>Impaired</th><th>Frostbite risk</th></tr></thead>
           <tbody>
-            {PARTS.map((part) => {
-              const m = hover ?? span;
-              return (
-                <tr key={part}>
-                  <td><Dot part={part} />{PART_SPECS[part].label}</td>
-                  <td className="num">{pct(fc.parts[part].pastImpair[m], 1)}</td>
-                  <td className="num"><b>{pct(fc.parts[part].pastFrost[m], 1)}</b></td>
-                </tr>
-              );
-            })}
+            {PARTS.map((part) => (
+              <tr key={part}>
+                <td><Dot part={part} />{PART_SPECS[part].label}</td>
+                <td className="num">{pct(fc.parts[part].pastImpair[m], 1)}</td>
+                <td className="num"><b>{pct(fc.parts[part].pastFrost[m], 1)}</b></td>
+              </tr>
+            ))}
           </tbody>
         </table>
-        <div className="legend" style={{ marginTop: 8 }}>
-          <span><i style={{ background: 'none', borderTop: '2px dashed var(--ink-2)', height: 0 }} />impaired</span>
-          <span><i style={{ background: 'var(--ink-2)', height: 3 }} />frostbite risk</span>
-        </div>
       </div>
     </div>
   );
@@ -273,7 +280,7 @@ function PastChart({ fc, elapsedMin }: { fc: Forecast; elapsedMin: number | null
 
 function SkinPanel({ part, fc, units, elapsedMin, focus }: { part: PartId; fc: Forecast; units: UnitSystem; elapsedMin: number | null; focus: boolean }) {
   const { lo, mid, hi } = fc.parts[part].curve;
-  const W = 320, H = 190, L = 40, R = 10, T = 10, B = 24;
+  const W = 320, H = 190, L = 40, R = 22, T = 10, B = 24;
   const st = fc.parts[part];
   const span = niceSpan(Math.max(30, isFinite(st.frostStats.p90) ? st.frostStats.p90 : 0, isFinite(st.impairStats.p90) ? st.impairStats.p90 * 1.5 : 60, elapsedMin ?? 0));
   const yMax = 35;
@@ -286,6 +293,11 @@ function SkinPanel({ part, fc, units, elapsedMin, focus }: { part: PartId; fc: F
   const ticks = [30, 15, 0, -15, -30].filter((t) => t <= yMax && t >= yMin);
   const imp = PART_SPECS[part].impairC;
   const now = elapsedMin != null && elapsedMin <= span ? Math.round(elapsedMin) : null;
+  const { hx, props } = useHoverX(W);
+  const hm = hx == null ? null : Math.max(0, Math.min(span, Math.round(((hx - L) / (W - L - R)) * span)));
+  const deg = (t: number) => `${num(units === 'us' ? toF(t) : t, 0)}°`;
+  // Keep the two threshold labels from colliding when they sit close together.
+  const close = Math.abs(y(imp) - y(FROSTBITE_C)) < 16;
   return (
     <figure className={`panel ${focus ? 'focus' : ''}`} id={`stats-${part}`}>
       <figcaption><Dot part={part} /><b>{PART_SPECS[part].label}</b>
@@ -293,16 +305,23 @@ function SkinPanel({ part, fc, units, elapsedMin, focus }: { part: PartId; fc: F
           {now != null ? <>now P50 {temp(mid[now], units)} ({temp(lo[now], units, 1)}–{temp(hi[now], units, 1)})</> : <>t{THIN}={THIN}{span}: P50 {temp(mid[span], units)}</>}
         </span>
       </figcaption>
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${PART_SPECS[part].label} skin temperature forecast`}>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${PART_SPECS[part].label} skin temperature forecast`} {...props}>
         <g className="axis">
-          {ticks.map((t) => <g key={t}><line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke="rgba(11,36,66,.07)" /><text x={L - 5} y={y(t) + 4} textAnchor="end">{num(units === 'us' ? toF(t) : t, 0)}°</text></g>)}
-          {minuteTicks(span).map((m) => <text key={m} x={x(m)} y={H - 6} textAnchor="middle">{m}</text>)}
+          {ticks.map((t) => <g key={t}><line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke={GRID} /><text x={L - 5} y={y(t) + 4} textAnchor="end">{deg(t)}</text></g>)}
+          {minuteTicks(span).map((m) => <text key={m} x={x(m)} y={H - 6} textAnchor="middle">{m}{m === span ? `${THIN}min` : ''}</text>)}
         </g>
-        <line x1={L} x2={W - R} y1={y(imp)} y2={y(imp)} stroke="var(--glacier)" strokeDasharray="4 4" />
-        <line x1={L} x2={W - R} y1={y(FROSTBITE_C)} y2={y(FROSTBITE_C)} stroke="var(--frost)" strokeDasharray="4 4" />
-        <path d={`M${pts(hi).join('L')}L${pts(lo).reverse().join('L')}Z`} fill={PART_COLOR[part]} opacity={0.18} />
-        <path d={`M${pts(mid).join('L')}`} fill="none" stroke={PART_COLOR[part]} strokeWidth={2.2} />
-        {now != null && <circle cx={x(now)} cy={y(mid[now])} r={4.5} fill="var(--frost)" stroke="white" strokeWidth={2} />}
+        <path d={`M${pts(hi).join('L')}L${pts(lo).reverse().join('L')}Z`} fill={PART_COLOR[part]} opacity={0.14} />
+        <RefLine x1={L} x2={W - R} y={y(imp)} label={`impaired ${deg(imp)}`} />
+        <RefLine x1={L} x2={W - R} y={y(FROSTBITE_C)} label={`frostbite ${deg(FROSTBITE_C)}`} below={close} />
+        <path d={`M${pts(mid).join('L')}`} fill="none" stroke={PART_COLOR[part]} strokeWidth={2} strokeLinejoin="round" />
+        {now != null && <circle cx={x(now)} cy={y(mid[now])} r={4.5} fill="var(--ink)" stroke={SURFACE} strokeWidth={2} />}
+        {hm != null && (
+          <g pointerEvents="none">
+            <line x1={x(hm)} x2={x(hm)} y1={T} y2={H - B} stroke="var(--ink)" strokeOpacity={0.35} />
+            <circle cx={x(hm)} cy={y(mid[hm])} r={4} fill={PART_COLOR[part]} stroke={SURFACE} strokeWidth={2} />
+            <Tip x={x(hm)} y={T} minX={L} maxX={W - R} lines={[`${hm} min`, `P50 ${deg(mid[hm])}`, `${deg(lo[hm])} to ${deg(hi[hm])}`]} />
+          </g>
+        )}
       </svg>
     </figure>
   );
@@ -342,7 +361,7 @@ function Tornado({ sens, units }: { sens: ReturnType<typeof sensitivity>; units:
             const x0 = w < 0 ? cx + w : cx;
             return (
               <g>
-                <rect x={x0} y={yy + 6} width={Math.max(1.5, Math.abs(w))} height={16} rx={2} fill={d < 0 ? 'rgba(224,83,58,.75)' : 'rgba(29,99,176,.7)'} />
+                <path d={barPath(cx, cx + (Math.abs(w) < 1.5 ? Math.sign(w || 1) * 1.5 : w), yy + 6, 16)} fill={d < 0 ? 'var(--frost)' : 'var(--glacier)'} opacity={0.85} />
                 <text x={w < 0 ? x0 - 4 : cx + Math.abs(w) + 4} y={yy + 18} textAnchor={w < 0 ? 'end' : 'start'} className="tval">
                   {lbl(label)} {capped ? '≥240' : fmtD(d)}
                 </text>
