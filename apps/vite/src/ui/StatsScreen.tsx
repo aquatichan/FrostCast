@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Forecast, TimeStats } from '../model/forecast';
 import {
-  BLOOD_C, CLUMSY_C, FROSTBITE_C, FROSTBITE_EARLY_C, GEAR_LABELS, H_RAD, PART_SPECS, PARTS, WIND_10M_TO_BODY,
+  CLUMSY_C, FREEZE_C, FROSTBITE_C, GEAR_LABELS, PART_SPECS, PARTS, WIND_10M_TO_BODY,
   type Conditions, type PartId,
 } from '../model/params';
 import { CLO, heatBalance, sensitivity, type SensMetric } from '../model/analysis';
@@ -10,6 +10,8 @@ import { windChillF } from '../model/stats';
 import { fromF, toF, toMph, type UnitSystem } from '../services';
 import { mins, num, pct, temp, tempDelta, wind, THIN } from '../fmt';
 
+import { ENGINE_VERSION, H_NATURAL, H_RADIATIVE, H_WIND_COEF, H_WIND_EXP, T_ARTERIAL_C } from '@frostcast/engine';
+const ENGINE_H = { nat: H_NATURAL, rad: H_RADIATIVE, coef: H_WIND_COEF, exp: H_WIND_EXP };
 import { GRID, RefLine, SURFACE, Tip, useHoverX } from './chart';
 
 export const PART_COLOR: Record<PartId, string> = { hands: '#257de0', feet: '#e76624', ears: '#00b894', nose: '#e8ac00' };
@@ -84,7 +86,7 @@ export function StatsScreen(p: Props) {
             <thead>
               <tr>
                 <th>Part</th><th>Wind at part<br />m/s</th><th>Gear R<br />clo (dry → eff.)</th><th>h<sub>conv</sub><br />W/m²K</th><th>h<sub>rad</sub></th><th>h<sub>evap</sub></th>
-                <th>U<br />W/m²K</th><th>Heat loss t₀<br />W/m²</th><th>Blood heat t₀<br />W/m²</th><th>Skin at {fc.meta.horizonMin}{THIN}min</th>
+                <th>U<br />W/m²K</th><th>Heat loss t₀<br />W/m²</th><th>Skin at start<br />°</th><th>Skin at {fc.meta.horizonMin}{THIN}min</th>
               </tr>
             </thead>
             <tbody>
@@ -98,7 +100,7 @@ export function StatsScreen(p: Props) {
                   <td className="num">{num(h.hEvap, 1)}</td>
                   <td className="num"><b>{num(h.U, 2)}</b></td>
                   <td className="num">{num(h.q0, 0)}</td>
-                  <td className="num">{num(h.qBlood0, 0)}</td>
+                  <td className="num">{temp(h.skin0, units)}</td>
                   <td className="num">{temp(h.skin240, units)}</td>
                 </tr>
               ))}
@@ -107,7 +109,7 @@ export function StatsScreen(p: Props) {
         </div>
         <p className="footnote">
           U = 1 / (R<sub>eff</sub> + 1/(h<sub>conv</sub> + h<sub>rad</sub> + h<sub>evap</sub>)). Heat loss t₀ = U · (T<sub>skin,0</sub> − T<sub>air</sub>).
-          Blood heat t₀ = w<sub>warm</sub> · ({num(BLOOD_C, 1)}{THIN}°C − T<sub>core,0</sub>), before vasoconstriction cuts it by up to {num((1 - PART_SPECS.hands.wMinFrac) * 100, 0)}% in the fingers.
+          h<sub>conv</sub> = {ENGINE_H.nat} + {ENGINE_H.coef}·v<sup>{ENGINE_H.exp}</sup>; wet gear loses part of its insulation and adds evaporative loss. All terms come from @frostcast/engine (shared with the API and the web app).
           1{THIN}clo = {CLO}{THIN}m²K/W.
         </p>
       </section>
@@ -137,12 +139,12 @@ export function StatsScreen(p: Props) {
             <tbody>
               <Row k="Clumsy hands (finger skin)" v={temp(CLUMSY_C, units)} s="Heus, Daanen & Havenith 1995" />
               <Row k="Numb toes / ears / nose" v={temp(PART_SPECS.feet.impairC, units)} s="general physiology; not calibrated" />
-              <Row k="Tissue freezes" v={temp(FROSTBITE_C, units, 2)} s="Handford et al. 2014" />
-              <Row k="Earliest reported injury" v={temp(FROSTBITE_EARLY_C, units)} s="Handford et al. 2014" />
-              <Row k="Arterial blood" v={temp(BLOOD_C, units)} s="model constant" />
-              <Row k="Radiative coefficient" v={`${num(H_RAD, 1)}${THIN}W/m²K`} s="linearized near 0 °C, ε ≈ 0.95" />
-              <Row k="Wind 10 m → face height" v={`×${WIND_10M_TO_BODY}`} s="NWS 2001 wind chill" />
-              <Row k="Integration" v={`Euler, Δt = ${fc.meta.dtSec}${THIN}s`} s="crossings interpolated within step" />
+              <Row k="Frostbite risk (skin)" v={temp(FROSTBITE_C, units)} s="highest reported injury temp, Handford et al. 2014" />
+              <Row k="Tissue freezes" v={temp(FREEZE_C, units, 2)} s="Handford et al. 2014" />
+              <Row k="Arterial blood" v={temp(T_ARTERIAL_C, units)} s="engine constant" />
+              <Row k="Radiative coefficient" v={`${num(ENGINE_H.rad, 1)}${THIN}W/m²K`} s="engine constant" />
+              <Row k="Wind 10 m → body" v={`×${WIND_10M_TO_BODY}`} s="NWS 2001 wind chill (assumption)" />
+              <Row k="Integration" v={`Euler, Δt = 5–10${THIN}s`} s={`@frostcast/engine v${ENGINE_VERSION}; crossings interpolated`} />
             </tbody>
           </table>
         </div>

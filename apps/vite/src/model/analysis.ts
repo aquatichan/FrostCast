@@ -2,28 +2,24 @@
 // sensitivity. Both use the "typical person" draw (every random factor at its central value),
 // scaled by the personal perfusion multiplier and the midpoint of any risk-factor ranges.
 import {
-  ACTIVITY_PERF, BLOOD_C, FROSTBITE_C, FROSTBITE_EARLY_C, PART_SPECS, PARTS, RISK_FACTORS,
+  PART_SPECS, PARTS,
   type Activity, type Boots, type Conditions, type Gloves, type Headwear, type PartId,
 } from './params';
 import { HORIZON_MIN, type Personal } from './forecast';
-import { simulatePart, surfaceBreakdown, TYPICAL, type Draw, type SurfaceBreakdown } from './thermal';
+import { ENGINE_START_SKIN, riskOf, simulatePart, surfaceBreakdown, TYPICAL, type Draw, type SurfaceBreakdown } from './thermal';
 
 export const CLO = 0.155; // m²·K/W per clo
 
 export function typicalDraw(personal: Personal): Draw {
-  let perfusion = personal.perfusionMult;
-  for (const rf of personal.riskFactors) { const [lo, hi] = RISK_FACTORS[rf].perf; perfusion *= (lo + hi) / 2; }
-  return { ...TYPICAL, perfusion, windExposure: 0.78 };
+  return { ...TYPICAL, perfusion: personal.perfusionMult, risk: riskOf(personal.riskFactors) };
 }
 
 export interface HeatBalance extends SurfaceBreakdown {
   part: PartId;
   /** Initial heat loss to air at the starting skin temperature, W/m². */
   q0: number;
-  /** Warm-state perfusion coefficient after activity and personal scaling, W/(m²·K). */
-  wWarm: number;
-  /** Initial heat delivered by blood, W/m² (warm vessels, starting core temperature). */
-  qBlood0: number;
+  /** Skin temperature at the start (indoors), °C. */
+  skin0: number;
   /** Skin temperature after 240 min (≈ steady state), °C. */
   skin240: number;
   tImpair: number;
@@ -35,13 +31,12 @@ export function heatBalance(c: Conditions, personal: Personal): HeatBalance[] {
   return PARTS.map((part) => {
     const s = PART_SPECS[part];
     const b = surfaceBreakdown(part, c, d);
-    const r = simulatePart(part, c, d, { minutes: HORIZON_MIN, stopEarly: false }, { impair: s.impairC, frost: FROSTBITE_C, frostEarly: FROSTBITE_EARLY_C });
-    const wWarm = s.wWarm * d.perfusion * ACTIVITY_PERF[c.activity];
+    const r = simulatePart(part, c, d, { minutes: HORIZON_MIN }, { impair: s.impairC });
+    const skin0 = ENGINE_START_SKIN[part];
     return {
       part, ...b,
-      q0: b.U * (s.Ts0 - c.airC),
-      wWarm,
-      qBlood0: wWarm * (BLOOD_C - s.Tc0),
+      q0: b.U * (skin0 - c.airC),
+      skin0,
       skin240: r.finalSkin,
       tImpair: r.tImpair,
       tFrost: r.tFrost,
@@ -53,7 +48,7 @@ function typicalTimes(c: Conditions, d: Draw) {
   const out = {} as Record<PartId, { impair: number; frost: number }>;
   for (const part of PARTS) {
     const s = PART_SPECS[part];
-    const r = simulatePart(part, c, d, { minutes: HORIZON_MIN }, { impair: s.impairC, frost: FROSTBITE_C, frostEarly: FROSTBITE_EARLY_C });
+    const r = simulatePart(part, c, d, { minutes: HORIZON_MIN }, { impair: s.impairC });
     out[part] = { impair: r.tImpair, frost: r.tFrost };
   }
   return out;

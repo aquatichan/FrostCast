@@ -25,7 +25,8 @@
     "@fontsource/ibm-plex-mono": "^5.3.2",
     "@fontsource/ibm-plex-sans": "^5.3.1",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "@frostcast/engine": "*"
   },
   "devDependencies": {
     "@types/react": "^19.3.3",

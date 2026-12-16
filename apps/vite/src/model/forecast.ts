@@ -1,8 +1,8 @@
 import {
-  CLUMSY_C, FROSTBITE_C, FROSTBITE_EARLY_C, PART_SPECS, PARTS, RISK_FACTORS,
+  CLUMSY_C, PART_SPECS, PARTS,
   type Conditions, type PartId, type RiskFactor,
 } from './params';
-import { simulatePart, type Draw } from './thermal';
+import { riskOf, runParams, simulatePart, TYPICAL, type Draw } from './thermal';
 import { medianCI, quantileSorted } from './stats';
 
 export const HORIZON_MIN = 240;
@@ -19,36 +19,15 @@ export function mulberry32(seed: number) {
   };
 }
 
-const lerp = (a: number, b: number, u: number) => a + (b - a) * u;
-
 export interface Personal {
   /** Perfusion multiplier from tap-test personalization. Starts at 1. */
   perfusionMult: number;
   riskFactors: RiskFactor[];
 }
 
-export function sampleDraws(n: number, personal: Personal, seed = 7): Draw[] {
-  const rnd = mulberry32(seed);
-  const draws: Draw[] = [];
-  for (let i = 0; i < n; i++) {
-    // Person-to-person perfusion: log-normal, ~±30%.
-    const g = Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd());
-    let perfusion = Math.exp(0.28 * g) * personal.perfusionMult;
-    for (const rf of personal.riskFactors) {
-      const [lo, hi] = RISK_FACTORS[rf].perf;
-      perfusion *= lerp(lo, hi, rnd());
-    }
-    // Cold-induced vasodilation: absent in about a third of people, weak to moderate in the rest.
-    const civd = rnd() < 0.35 ? 0 : lerp(0.03, 0.3, rnd());
-    draws.push({
-      perfusion,
-      insulation: lerp(0.7, 1.25, rnd()),
-      windExposure: lerp(0.5, 1.05, rnd()),
-      wetness: lerp(0.4, 1, rnd()),
-      civd,
-    });
-  }
-  return draws;
+export function sampleDraws(n: number, personal: Personal, seed = SEED): Draw[] {
+  const risk = riskOf(personal.riskFactors);
+  return Array.from({ length: n }, (_, index) => ({ perfusion: personal.perfusionMult, risk, run: { seed, index } }));
 }
 
 export interface Band { lo: number; mid: number; hi: number }
@@ -113,8 +92,9 @@ function pastCurve(times: number[], minutes: number): Float32Array {
   return out;
 }
 
-export const DT_SEC = 5;
-export const SEED = 7;
+/** The engine's step for hands and feet (ears and nose use 5 s). */
+export const DT_SEC = 10;
+export const SEED = 1; // the engine's default seed, so numbers match /api/forecast
 
 export function forecast(c: Conditions, personal: Personal, runs = 300, minutes = HORIZON_MIN): Forecast {
   const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
@@ -125,7 +105,7 @@ export function forecast(c: Conditions, personal: Personal, runs = 300, minutes 
     const impair: number[] = [];
     const frost: number[] = [];
     const traces: Float32Array[] = [];
-    const th = { impair: PART_SPECS[part].impairC, frost: FROSTBITE_C, frostEarly: FROSTBITE_EARLY_C };
+    const th = { impair: PART_SPECS[part].impairC };
     for (const d of draws) {
       const r = simulatePart(part, c, d, { minutes, trace: true, dtSec: DT_SEC }, th);
       impair.push(r.tImpair);
@@ -152,13 +132,17 @@ export function forecast(c: Conditions, personal: Personal, runs = 300, minutes 
     };
   }
   const q3 = (xs: number[]) => { const s = [...xs].sort((a, b) => a - b); return { p10: quantile(s, 0.1), p50: quantile(s, 0.5), p90: quantile(s, 0.9) }; };
+  // What the engine drew for each person (hands shown; other parts use the same distributions).
+  const rps = draws.map((d) => runParams('hands', d));
   const drawSummary: DrawSummary[] = [
-    { name: 'Perfusion multiplier', unit: '×', ...q3(draws.map((d) => d.perfusion)), note: `log-normal σ = 0.28 × personal ${personal.perfusionMult.toFixed(3)}${personal.riskFactors.length ? ' × risk factors' : ''}` },
-    { name: 'Gear insulation multiplier', unit: '×', ...q3(draws.map((d) => d.insulation)), note: 'uniform 0.70–1.25 (fit, compression, wear)' },
-    { name: 'Wind exposure multiplier', unit: '×', ...q3(draws.map((d) => d.windExposure)), note: 'uniform 0.50–1.05 (shelter, facing)' },
-    { name: 'Wetness (when wet)', unit: '0–1', ...q3(draws.map((d) => d.wetness)), note: 'uniform 0.40–1.00' },
-    { name: 'CIVD perfusion floor', unit: '× warm', ...q3(draws.map((d) => d.civd)), note: '35% none, else uniform 0.03–0.30' },
+    { name: 'Blood flow (perfusion)', unit: '×', ...q3(rps.map((r) => r.perfusionScale)), note: `log-normal, median ${personal.perfusionMult.toFixed(2)} (your hand checks)${personal.riskFactors.length ? ' × risk factors' : ''}` },
+    { name: 'Gear insulation', unit: '×', ...q3(rps.map((r) => r.cloScale)), note: 'triangular 0.65–1.35 (fit, compression, wear)' },
+    { name: 'Wind at the body', unit: '×', ...q3(rps.map((r) => r.windScale)), note: 'log-normal σ 0.25 (shelter, facing)' },
+    { name: 'Air temperature offset', unit: '°C', ...q3(rps.map((r) => r.airOffsetC)), note: 'normal σ 1 °C, ±2.5 (microclimate)' },
+    { name: 'Insulation lost when wet', unit: '0–1', ...q3(rps.map((r) => r.wetInsulationLoss)), note: 'uniform 0.3–0.7' },
+    { name: 'Cold-induced vasodilation floor', unit: '× warm', ...q3(rps.map((r) => r.vasoFloor)), note: 'uniform 0.03–0.30 for hands' },
   ];
+
   const computeMs = (typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0;
   return {
     parts,
@@ -176,9 +160,10 @@ export function shiftStats(t: TimeStats, elapsedMin: number): TimeStats {
 
 /** Deterministic median-person hand skin temperature after `minutes`, for the estimator. */
 export function handSkinAt(c: Conditions, perfusion: number, minutes: number): number {
-  const d: Draw = { perfusion, insulation: 1, windExposure: 0.78, wetness: 0.7, civd: 0.12 };
-  const th = { impair: CLUMSY_C, frost: FROSTBITE_C, frostEarly: FROSTBITE_EARLY_C };
-  return simulatePart('hands', c, d, { minutes: Math.max(0, Math.ceil(minutes)), stopEarly: false }, th).finalSkin;
+  const d: Draw = { ...TYPICAL, perfusion };
+  const m = Math.max(1, Math.ceil(minutes));
+  const r = simulatePart('hands', c, d, { minutes: m, trace: true }, { impair: CLUMSY_C });
+  return r.skin![Math.max(0, Math.round(minutes))] ?? r.finalSkin;
 }
 
 /** Shift a band to "minutes from now" given time already spent outside. */

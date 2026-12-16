@@ -71,11 +71,22 @@ AI advice is optional. To turn it on, put `ANTHROPIC_API_KEY=...` in `.env.local
 - **Checker:** confusion matrix with Wilson CIs, rejection rate by source, and which rule fired.
 - **Validation:** prediction / published ratio, geometric-mean bias, mean |log₁₀ error|, and band coverage with a Wilson CI.
 
+## Model: one engine for every front end
+
+The physics comes from `@frostcast/engine` (`packages/engine`), the same core the API and `apps/web` use. `src/model/thermal.ts` is the adapter:
+
+- Gear: gloves none/liner/insulated/mittens → bare/light/medium/heavy; boots sneakers/insulated/winter → light/medium/heavy; a hat covers the ears (medium), only a face mask covers the nose (light).
+- Activity: standing/walking/shoveling → rest/light/heavy. Wind: 10 m forecast × 0.67 (`bodyWindFrom10m`). Wet = engine wetness 0.7.
+- "I just got wet" becomes a second environment segment from that minute, which the engine supports natively.
+- Each simulated person is drawn exactly as the engine's `forecast()` draws run *i* for seed 1, so the app and `/api/forecast` give the same minutes (`tests/engine.test.ts`).
+- Frostbite risk = skin at 2 °C, as in the engine. Numb toes, ears and nose (10 °C) are this app's extra threshold, read off the engine's skin trace.
+
+What this app adds on top: interpolated quantiles with a median confidence interval, the share of people past each threshold over time, sensitivity, heat balance, the day planner, crew mode and the hand-check estimator.
+
 ## Calibration
 
-- Hands: tuned so a bare hand in 10 °C still air goes 29.9 → ~19.5 °C in 10 min (Budidha & Kyriacou 2018).
-- Nose and ears: tuned to the NWS wind chill frostbite chart (bare face skin). Within about 2× on the checked cells.
-- These are fits, not independent validation. The Settings → Validation panel shows the numbers live.
+- Hands: the engine was tuned so a bare hand in 10 °C still air goes 29.9 → about 19.5 °C in 10 min (Budidha & Kyriacou 2018). Calibration, not validation.
+- Nose and ears: the engine's held-out NWS check fails. It predicts frostbite risk about 5× sooner than the NWS chart (see `docs/CALIBRATION.md`). `tests/model.test.ts` keeps this as an expected failure so it stays visible. The app errs early for face skin.
 
 ## Bench test (validation plan B)
 

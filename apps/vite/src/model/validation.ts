@@ -1,8 +1,7 @@
 // Validation plan A: model against published numbers. Used by the app's Validation panel and tests.
 import { forecast } from './forecast';
 import type { Conditions } from './params';
-import { simulatePart, TYPICAL } from './thermal';
-import { sampleDraws } from './forecast';
+import { PART_SPECS as ENGINE_SPECS, mulberry32, riskAdjustment, runSeed, sampleRunParams, simulateRun } from '@frostcast/engine';
 import { quantileSorted } from './stats';
 
 const F = (f: number) => ((f - 32) * 5) / 9;
@@ -46,12 +45,18 @@ export function summarize(rows: ValidationRow[]): ValidationSummary {
   };
 }
 
-/** Hand skin temperature after 10 min in 10 °C still air, bare hands (Budidha & Kyriacou 2018). */
+/**
+ * Hand skin temperature after 10 min in 10 °C still air, bare hands (Budidha & Kyriacou 2018).
+ * Same setup as the engine's calibration report: start at the study's 29.9 °C, 0.3 m/s at the hand.
+ * This point was used to tune the engine's hand parameters, so it is calibration, not validation.
+ */
 export function budidhaCheck() {
-  const draws = sampleDraws(300, { perfusionMult: 1, riskFactors: [] });
-  const vals = draws.map((d) => simulatePart('hands', base, d, { minutes: 10, trace: true }, { impair: 15, frost: -0.55, frostEarly: 2 }).skin![10]).sort((a, b) => a - b);
-  const typical = simulatePart('hands', base, TYPICAL, { minutes: 10, trace: true }, { impair: 15, frost: -0.55, frostEarly: 2 }).skin![10];
-  return { lo: quantileSorted(vals, 0.1), hi: quantileSorted(vals, 0.9), typical };
+  const spec = { ...ENGINE_SPECS.hands, startSkinC: 29.9 };
+  const risk = riskAdjustment([]);
+  const env = [{ fromMin: 0, env: { airTempC: 10, windMs: 0.3, wetness: 0, activity: 'rest' as const } }];
+  const vals = Array.from({ length: 400 }, (_, i) =>
+    simulateRun(spec, sampleRunParams(mulberry32(runSeed(11, i)), 1, risk, spec), 'bare', env, 12).skinPerMin[10]).sort((a, b) => a - b);
+  return { lo: quantileSorted(vals, 0.1), hi: quantileSorted(vals, 0.9), typical: quantileSorted(vals, 0.5) };
 }
 
 /** NWS wind chill chart frostbite times (bare face skin), checked against nose and ears. */

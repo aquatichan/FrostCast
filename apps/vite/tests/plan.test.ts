@@ -57,12 +57,12 @@ describe('crew', () => {
   });
 });
 
-import { simulatePart } from '../src/model/thermal';
+import { simulatePart, TYPICAL } from '../src/model/thermal';
 import { PART_SPECS as PS } from '../src/model/params';
 describe('got wet partway', () => {
   const base = { airC: -10, windMs: 5, wet: false, gloves: 'liner', boots: 'winter', headwear: 'hat', activity: 'walking' } as const;
-  const d = { perfusion: 1, insulation: 1, windExposure: 1, wetness: 0.7, civd: 0.1 };
-  const th = { impair: PS.hands.impairC, frost: -0.55, frostEarly: 2 };
+  const d = TYPICAL;
+  const th = { impair: PS.hands.impairC };
   const t = (c: object) => simulatePart('hands', c as never, d, { minutes: 240 }, th).tImpair;
   it('sits between dry the whole way and wet the whole way', () => {
     const dry = t(base), wet = t({ ...base, wet: true }), mid = t({ ...base, wet: true, wetFromMin: 3 });

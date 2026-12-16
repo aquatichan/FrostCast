@@ -3,7 +3,7 @@
 // i.e. clumsy hands or frostbite risk on any part, whichever comes first for that person.
 import { SEED, DT_SEC, sampleDraws, timeStats, type Personal, type TimeStats } from './forecast';
 import { simulatePart } from './thermal';
-import { FROSTBITE_C, FROSTBITE_EARLY_C, PART_SPECS, PARTS, type Conditions, type PartId, type RiskFactor } from './params';
+import { PART_SPECS, PARTS, type Conditions, type PartId, type RiskFactor } from './params';
 
 export const PLAN_HORIZON_MIN = 180;
 export const PLAN_RUNS = 100;
@@ -23,7 +23,7 @@ export function firstWarning(c: Conditions, personal: Personal, runs = PLAN_RUNS
   const counts = new Map<string, number>();
   for (const d of draws) {
     // Clumsy hands first: it is usually the earliest event, and it bounds the frostbite runs below.
-    const th = (p: PartId) => ({ impair: PART_SPECS[p].impairC, frost: FROSTBITE_C, frostEarly: FROSTBITE_EARLY_C });
+    const th = (p: PartId) => ({ impair: PART_SPECS[p].impairC });
     const hands = simulatePart('hands', c, d, { minutes, dtSec: DT_SEC }, th('hands'));
     let best = Math.min(hands.tImpair, hands.tFrost);
     let who = hands.tImpair <= hands.tFrost ? 'hands:impair' : 'hands:frost';
