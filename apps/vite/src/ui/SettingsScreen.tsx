@@ -5,6 +5,7 @@ import { wilson } from '../model/stats';
 import { num, pct, THIN } from '../fmt';
 import type { AppState } from '../store';
 import { Seg, Switch } from './bits';
+import { alertUser, canNotify, canVibrate, enableNotifications } from '../services';
 
 interface Props {
   s: AppState;
@@ -15,6 +16,15 @@ interface Props {
 
 export function SettingsScreen({ s, set, online, swReady }: Props) {
   const [showValidation, setShowValidation] = useState(false);
+  const [notifyNote, setNotifyNote] = useState<string | null>(null);
+  const onNotify = async (on: boolean) => {
+    if (!on) { set({ notify: false }); setNotifyNote(null); return; }
+    const ok = await enableNotifications();
+    set({ notify: ok });
+    setNotifyNote(ok ? null : canNotify()
+      ? 'Notifications are blocked for this site. Allow them in the browser\'s site settings, then switch this on again.'
+      : 'This browser can\'t show notifications. On iPhone, add FrostCast to the Home Screen first (Share, then Add to Home Screen).');
+  };
   const rows = useMemo(() => (showValidation ? validationRows() : []), [showValidation]);
   const toggleRisk = (rf: RiskFactor) =>
     set({ riskFactors: s.riskFactors.includes(rf) ? s.riskFactors.filter((x) => x !== rf) : [...s.riskFactors, rf] });
@@ -27,6 +37,18 @@ export function SettingsScreen({ s, set, online, swReady }: Props) {
           <Seg label="Units" value={s.units} options={{ us: '°F · mph', metric: '°C · km/h' }} onChange={(units) => set({ units })} />
         </div>
         <div className="control"><Switch label="Spoken warnings" desc="Cues at 10 and 5 minutes while you're outside" checked={s.voice} onChange={(voice) => set({ voice })} /></div>
+        <div className="control">
+          <Switch label="Notifications" desc="The same warnings when your screen is off or FrostCast is in the background" checked={s.notify} onChange={onNotify} />
+          {notifyNote && <p className="muted" style={{ margin: 0, fontSize: 12 }}>{notifyNote}</p>}
+        </div>
+        <div className="control">
+          <Switch label="Vibrate" desc={canVibrate() ? 'Buzz with each warning, for a phone in a pocket' : 'Not supported in this browser (iPhone Safari blocks it)'} checked={s.vibrate && canVibrate()} onChange={(vibrate) => set({ vibrate })} />
+        </div>
+        <div className="control">
+          <button className="btn ghost small" onClick={() => alertUser('Test warning. About 5 minutes to clumsy hands. Warm them soon.', { voice: s.voice, vibrate: s.vibrate, notify: s.notify, urgent: true })}>
+            Send a test warning
+          </button>
+        </div>
         <div className="control"><Switch label="AI advice (Claude)" desc="Off = on-device advice only. Warnings never depend on it." checked={s.useClaude} onChange={(useClaude) => set({ useClaude })} /></div>
         <div className="control"><Switch label="Add my location when sharing" checked={s.shareLocation} onChange={(shareLocation) => set({ shareLocation })} /></div>
       </section>

@@ -34,11 +34,24 @@ AI advice is optional. To turn it on, put `ANTHROPIC_API_KEY=...` in `.env.local
 | `src/model/stats.ts` | Quantiles (type 7), median 95% CI (order statistics), Wilson CI, Welch's test, NWS wind chill |
 | `src/model/analysis.ts` | Heat balance per part and one-at-a-time sensitivity (typical person) |
 | `src/model/worker.ts` | Runs the Monte Carlo in a Web Worker so sliders stay smooth |
+| `src/model/plan.ts` | Minutes to each person's first warning; hour-by-hour day plan; crew turnaround (weakest member's P10) |
+| `src/model/planWorker.ts`, `usePlan.ts` | Runs plans off the main thread; the day plan streams in hour by hour |
+| `src/ui/LowPolyFigure.tsx` | Procedural low-poly body, flat-shaded, parts colored by forecast skin temperature |
+| `src/ui/shareCard.ts` | Renders the 1080 × 1350 share image (canvas) and shares or saves it |
+| `src/ui/PlanScreen.tsx` | Plan tab: today hour by hour, and crew |
 | `src/model/validation.ts` | Model vs Budidha & Kyriacou 2018 and the NWS wind chill chart |
 | `src/tap/scoring.ts` | Tap game scoring and Full / Partial / Refused labels |
 | `src/advice/` | Approved advice list, checker, Claude client with on-device fallback, checker test fixtures |
 | `api/advice.ts` | Server call to Claude (keeps the API key off the device) |
 | `public/sw.js` | Service worker: precaches the whole build so the forecast and warnings run in airplane mode |
+
+## Features at a glance
+
+- **Forecast:** minutes to clumsy hands and to frostbite risk for hands, feet, ears and nose, with P10–P90 bands. A low-poly body shows each part's skin temperature; drag or play the timeline to watch it cool over 2 hours.
+- **Plan:** the best hour to go out in the next 24 h (hourly Open-Meteo forecast, cached for offline use), and a crew planner where the least protected person sets the turn-back time.
+- **Share:** an image card with the headline, every part's times and the figure; the device's share sheet where it supports files, otherwise the image is saved and the text copied.
+- **Warnings while outside:** at 10 and 5 minutes, by voice, vibration (Android) and system notification (works with the screen off; on iPhone after adding to the Home Screen). Settings has a test button.
+- **Hand check, Stats, Checker:** see below.
 
 ## Statistics shown
 

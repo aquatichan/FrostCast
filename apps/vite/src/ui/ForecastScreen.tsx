@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { HORIZON_MIN, remaining, shiftStats, type Band, type Forecast, type TimeStats } from '../model/forecast';
 import { windChillF } from '../model/stats';
 import { mins, num, pct, temp, THIN } from '../fmt';
@@ -6,7 +6,8 @@ import { minuteTicks } from './StatsScreen';
 import { GEAR_LABELS, PART_SPECS, PARTS, type Conditions, type PartId } from '../model/params';
 import type { AdviceResult } from '../advice/client';
 import { fmtTemp, fmtWind, fromF, fromMph, tempUnit, toF, toMph, windUnit, type UnitSystem } from '../services';
-import { Figure, Icon, Seg, Switch, URGENCY_FILL, fmtRange, urgencyOf, useNarrow } from './bits';
+import { Icon, Seg, Switch, fmtRange, urgencyOf, useNarrow } from './bits';
+import { LowPolyFigure, tempColor } from './LowPolyFigure';
 
 export interface PartView { part: PartId; impair: Band; frost: Band; impairStats: TimeStats; frostStats: TimeStats }
 
@@ -46,17 +47,7 @@ interface Props {
 
 export function ForecastScreen(p: Props) {
   const { views, conditions: c, units } = p;
-  const soonest = useMemo(() => {
-    let best: { part: PartId; kind: 'impair' | 'frost'; band: Band; stats: TimeStats } | null = null;
-    for (const part of PARTS) {
-      const f = views[part].frost;
-      if (!best || f.lo < best.band.lo) best = { part, kind: 'frost', band: f, stats: views[part].frostStats };
-    }
-    const hands = views.hands.impair;
-    // If clumsy hands come before any frostbite risk, lead with that.
-    if (best && hands.lo < best.band.lo) return { part: 'hands' as PartId, kind: 'impair' as const, band: hands, stats: views.hands.impairStats, frost: best };
-    return { ...best!, frost: best! };
-  }, [views]);
+  const soonest = useMemo(() => soonestEvent(views), [views]);
 
   const wc = windChillF(toF(c.airC), toMph(c.windMs));
   const frostiness = isFinite(soonest.frost.band.lo) ? Math.max(0.15, Math.min(0.85, 1 - soonest.frost.band.lo / 120)) : 0.12;
@@ -105,7 +96,7 @@ export function ForecastScreen(p: Props) {
 
       <section className="slab reveal" style={{ animationDelay: '60ms' }}>
         <h2>Each body part <span className="hint">P50 min (P10–P90) · tap for stats</span></h2>
-        <BodyMap views={views} onOpen={p.onOpenPart} />
+        <BodyMap views={views} onOpen={p.onOpenPart} fc={p.fc} units={units} nowMin={p.outside ? p.elapsedMin : null} />
       </section>
 
       <section className="slab reveal" style={{ animationDelay: '120ms' }}>
@@ -147,6 +138,26 @@ export function ForecastScreen(p: Props) {
   );
 }
 
+/** The headline event: clumsy hands if they come first, else the earliest frostbite risk. */
+export function soonestEvent(views: Record<PartId, PartView>) {
+  let best: { part: PartId; kind: 'impair' | 'frost'; band: Band; stats: TimeStats } | null = null;
+  for (const part of PARTS) {
+    const f = views[part].frost;
+    if (!best || f.lo < best.band.lo) best = { part, kind: 'frost', band: f, stats: views[part].frostStats };
+  }
+  const hands = views.hands.impair;
+  if (best && hands.lo < best.band.lo) return { part: 'hands' as PartId, kind: 'impair' as const, band: hands, stats: views.hands.impairStats, frost: best };
+  return { ...best!, frost: best! };
+}
+
+/** Median skin temperature and its color for each part at a minute since stepping out. */
+export function skinAt(fc: Forecast, minute: number) {
+  const ti = Math.max(0, Math.min(HORIZON_MIN, Math.round(minute)));
+  const skin = Object.fromEntries(PARTS.map((p) => [p, fc.parts[p].curve.mid[ti]])) as Record<PartId, number>;
+  const colors = Object.fromEntries(PARTS.map((p) => [p, tempColor(skin[p], PART_SPECS[p].impairC)])) as Record<PartId, [number, number, number]>;
+  return { ti, skin, colors };
+}
+
 export function fmtClock(min: number) {
   const s = Math.floor(min * 60);
   const h = Math.floor(s / 3600);
@@ -155,10 +166,31 @@ export function fmtClock(min: number) {
   return h ? `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}` : `${m}:${String(sec).padStart(2, '0')}`;
 }
 
-function BodyMap({ views, onOpen }: { views: Record<PartId, PartView>; onOpen: (p: PartId) => void }) {
+const SCRUB_MAX = 120;
+
+function BodyMap({ views, onOpen, fc, units, nowMin }: {
+  views: Record<PartId, PartView>; onOpen: (p: PartId) => void; fc: Forecast; units: UnitSystem; nowMin: number | null;
+}) {
   const urg = Object.fromEntries(PARTS.map((p) => [p, urgencyOf(views[p].impair.lo, views[p].frost.lo)])) as Record<PartId, ReturnType<typeof urgencyOf>>;
-  const fills = Object.fromEntries(PARTS.map((p) => [p, URGENCY_FILL[urg[p]]])) as Record<PartId, string>;
-  const alerts = new Set(PARTS.filter((p) => urg[p] === 'act'));
+  // Scrub time, in minutes since stepping out. Follows "now" while you're outside unless you grab it.
+  const [scrub, setScrub] = useState<number | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const raf = useRef(0);
+  const t = Math.min(SCRUB_MAX, Math.max(0, scrub ?? (nowMin != null ? nowMin : 30)));
+  const ti = Math.round(t);
+  useEffect(() => {
+    if (!playing) return;
+    const t0 = performance.now(), from = 0, dur = 6000;
+    const step = (now: number) => {
+      const f = Math.min(1, (now - t0) / dur);
+      setScrub(from + (SCRUB_MAX - from) * (1 - Math.pow(1 - f, 2)));
+      if (f < 1) raf.current = requestAnimationFrame(step); else setPlaying(false);
+    };
+    raf.current = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf.current);
+  }, [playing]);
+  const { skin, colors } = skinAt(fc, ti);
+  const labels = Object.fromEntries(PARTS.map((p) => [p, `${PART_SPECS[p].label} skin ${temp(skin[p], units)} at ${ti} min`])) as Record<PartId, string>;
   const card = (part: PartId) => {
     const v = views[part];
     const u = urg[part];
@@ -171,15 +203,38 @@ function BodyMap({ views, onOpen }: { views: Record<PartId, PartView>; onOpen: (
         </div>
         <div className="row impair"><span>{cap(PART_SPECS[part].impairLabel)}</span><b>{fmtP50(v.impairStats)}{isFinite(v.impair.lo) && <span className="num-sub">{fmtRange(v.impair)}</span>}</b></div>
         <div className="row frost"><span>Frostbite risk</span><b>{fmtP50(v.frostStats)}{isFinite(v.frost.lo) && <span className="num-sub">{fmtRange(v.frost)}</span>}</b></div>
+        <div className="row skin"><span>Skin</span><b><i className="swatch" style={{ background: `rgb(${colors[part].map(Math.round).join(',')})` }} />{temp(skin[part], units)}</b></div>
       </button>
     );
   };
   return (
-    <div className="bodymap">
-      <div className="col">{card('ears')}{card('hands')}</div>
-      <div className="figure"><Figure fills={fills} alerts={alerts} /></div>
-      <div className="col">{card('nose')}{card('feet')}</div>
-    </div>
+    <>
+      <div className="bodymap">
+        <div className="col">{card('ears')}{card('hands')}</div>
+        <div className="figure"><LowPolyFigure colors={colors} labels={labels} onPick={onOpen} /></div>
+        <div className="col">{card('nose')}{card('feet')}</div>
+        <div className="scrub-block">
+          <div className="scrubber">
+            <button type="button" className="btn ghost small" onClick={() => { if (playing) setPlaying(false); else { setScrub(0); setPlaying(true); } }} aria-label={playing ? 'Stop' : 'Play the first two hours'}>
+              <Icon name={playing ? 'stop' : 'play'} />
+            </button>
+            <label className="scrub-track">
+              <span className="sr-only">Minutes outside</span>
+              <input type="range" min={0} max={SCRUB_MAX} step={1} value={ti}
+                onChange={(e) => { setPlaying(false); setScrub(+e.target.value); }} />
+            </label>
+            <span className="scrub-val mono">{ti}{THIN}min{nowMin != null && Math.abs(ti - nowMin) < 0.5 ? ' · now' : ''}</span>
+          </div>
+          <div className="temp-legend" aria-hidden="true">
+            <i />
+            <div><span>warm</span><span>numb / clumsy</span><span>near freezing</span><span>frostbite risk</span></div>
+          </div>
+        </div>
+      </div>
+      <p className="footnote" style={{ marginTop: 12 }}>
+        Drag or play to see the median simulated person's skin temperature, minute by minute since stepping out. Colors are relative to each part's own threshold.
+      </p>
+    </>
   );
 }
 

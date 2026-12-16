@@ -4,6 +4,7 @@ import type { EstimatorUpdate } from './model/estimator';
 import type { TapScore, TapSession } from './tap/scoring';
 import type { FeedEntry } from './advice/client';
 import type { UnitSystem } from './services';
+import type { CrewMember } from './model/plan';
 
 export function usePersistent<T>(key: string, initial: T): [T, (v: T | ((p: T) => T)) => void] {
   const [value, setValue] = useState<T>(() => {
@@ -25,6 +26,10 @@ export interface AppState {
   riskFactors: RiskFactor[];
   units: UnitSystem;
   voice: boolean;
+  /** Buzz with each warning (where the browser allows it). */
+  vibrate: boolean;
+  /** System notification with each warning, so it reaches you with the screen off or the app in the background. */
+  notify: boolean;
   useClaude: boolean;
   shareLocation: boolean;
   /** Epoch ms when the outdoor session started, or null. */
@@ -34,6 +39,8 @@ export interface AppState {
   sessions: TapSession[];
   checks: (EstimatorUpdate & { at: number; sessionId: string })[];
   feed: FeedEntry[];
+  /** People planning together, besides you. Stays on this device. */
+  crew: CrewMember[];
 }
 
 export const INITIAL: AppState = {
@@ -46,6 +53,8 @@ export const INITIAL: AppState = {
   riskFactors: [],
   units: 'us',
   voice: true,
+  vibrate: true,
+  notify: false,
   useClaude: true,
   shareLocation: true,
   outsideSince: null,
@@ -54,4 +63,5 @@ export const INITIAL: AppState = {
   sessions: [],
   checks: [],
   feed: [],
+  crew: [],
 };

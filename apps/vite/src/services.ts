@@ -9,6 +9,8 @@ export interface WeatherReading {
   lon: number;
   fetchedAt: number;
   place?: string;
+  /** Next 48 hours, one entry per hour (epoch ms at the start of each hour). */
+  hourly?: { t: number[]; airC: number[]; windMs: number[]; precipMm: number[] };
 }
 
 const WEATHER_KEY = 'frostcast.weather';
@@ -27,7 +29,8 @@ export function getPosition(timeoutMs = 8000): Promise<GeolocationPosition> {
 /** Open-Meteo: free, no key. Wind requested in m/s at 10 m, which is what our model expects. */
 export async function fetchWeather(lat: number, lon: number): Promise<WeatherReading> {
   const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(3)}` +
-    '&current=temperature_2m,wind_speed_10m,precipitation&wind_speed_unit=ms';
+    '&current=temperature_2m,wind_speed_10m,precipitation&wind_speed_unit=ms' +
+    '&hourly=temperature_2m,wind_speed_10m,precipitation&forecast_days=2&timezone=auto';
   const res = await fetch(url);
   if (!res.ok) throw new Error(`Weather service returned ${res.status}`);
   const j = await res.json();
@@ -37,6 +40,14 @@ export async function fetchWeather(lat: number, lon: number): Promise<WeatherRea
     precipitating: (j.current.precipitation ?? 0) > 0,
     lat, lon, fetchedAt: Date.now(),
   };
+  if (j.hourly?.time) {
+    // Times come in the location's local time; utc_offset_seconds turns them into absolute instants.
+    const off = (j.utc_offset_seconds ?? 0) * 1000;
+    w.hourly = {
+      t: (j.hourly.time as string[]).map((s) => Date.parse(`${s}:00Z`) - off),
+      airC: j.hourly.temperature_2m, windMs: j.hourly.wind_speed_10m, precipMm: j.hourly.precipitation.map((x: number | null) => x ?? 0),
+    };
+  }
   localStorage.setItem(WEATHER_KEY, JSON.stringify(w));
   return w;
 }
@@ -79,15 +90,65 @@ export function speak(text: string) {
   return true;
 }
 
-// ---------- Share ----------
-export async function shareForecast(text: string, withLocation: boolean): Promise<'shared' | 'copied' | 'cancelled'> {
-  let body = text;
-  if (withLocation) {
-    try {
-      const p = await getPosition(5000);
-      body += `\nMy location: https://maps.google.com/?q=${p.coords.latitude.toFixed(5)},${p.coords.longitude.toFixed(5)}`;
-    } catch { body += '\n(Location unavailable)'; }
+// ---------- Warnings: vibration and notifications ----------
+export const canVibrate = () => typeof navigator !== 'undefined' && 'vibrate' in navigator;
+export const canNotify = () => typeof window !== 'undefined' && 'Notification' in window;
+
+/** Ask for notification permission. Returns whether notifications can now be shown. */
+export async function enableNotifications(): Promise<boolean> {
+  if (!canNotify()) return false;
+  if (Notification.permission === 'granted') return true;
+  if (Notification.permission === 'denied') return false;
+  return (await Notification.requestPermission()) === 'granted';
+}
+
+/** Show a system notification. Goes through the service worker, which Android requires. */
+export async function notify(body: string, urgent: boolean) {
+  if (!canNotify() || Notification.permission !== 'granted') return false;
+  const opts: NotificationOptions & { vibrate?: number[]; renotify?: boolean } = {
+    body, tag: 'frostcast-warning', renotify: true, icon: '/icon-192.png', badge: '/icon-192.png',
+    requireInteraction: urgent, vibrate: urgent ? [300, 120, 300, 120, 300] : [250, 100, 250],
+  };
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration();
+    if (reg) { await reg.showNotification('FrostCast', opts); return true; }
+    new Notification('FrostCast', opts);
+    return true;
+  } catch { return false; }
+}
+
+/** One warning, delivered every way the person has switched on. */
+export function alertUser(text: string, o: { voice: boolean; vibrate: boolean; notify: boolean; urgent?: boolean }) {
+  if (o.voice) speak(text);
+  if (o.vibrate && canVibrate()) navigator.vibrate(o.urgent ? [300, 120, 300, 120, 300] : [250, 100, 250]);
+  // When the page is visible, voice and the on-screen toast already carry it.
+  if (o.notify && (document.hidden || !o.voice)) void notify(text, !!o.urgent);
+}
+
+// ---------- Hourly weather ----------
+/** Hours from the current hour onward, up to n, from the cached reading. */
+export function upcomingHours(w: WeatherReading | null, n = 24, now = Date.now()) {
+  if (!w?.hourly) return null;
+  const { t, airC, windMs, precipMm } = w.hourly;
+  const out = [];
+  for (let i = 0; i < t.length && out.length < n; i++) {
+    if (t[i] + 3600_000 <= now || airC[i] == null || windMs[i] == null) continue;
+    out.push({ t: t[i], airC: airC[i], windMs: windMs[i], precipMm: precipMm[i] ?? 0 });
   }
+  return out.length ? out : null;
+}
+
+// ---------- Share ----------
+export async function withLocation(text: string, include: boolean) {
+  if (!include) return text;
+  try {
+    const p = await getPosition(5000);
+    return `${text}\nMy location: https://maps.google.com/?q=${p.coords.latitude.toFixed(5)},${p.coords.longitude.toFixed(5)}`;
+  } catch { return `${text}\n(Location unavailable)`; }
+}
+
+export async function shareForecast(text: string, includeLocation: boolean): Promise<'shared' | 'copied' | 'cancelled'> {
+  const body = await withLocation(text, includeLocation);
   if (navigator.share) {
     try { await navigator.share({ title: 'My FrostCast forecast', text: body }); return 'shared'; }
     catch (e) { if ((e as Error).name === 'AbortError') return 'cancelled'; }

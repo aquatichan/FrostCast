@@ -99,6 +99,14 @@ export const GEAR_LABELS = {
   activity: { rest: 'Standing', walking: 'Walking', active: 'Shoveling' },
 } as const;
 
+/** Gear in running text, for sentences and the share image. */
+export const GEAR_PHRASE = {
+  gloves: { none: 'bare hands', liner: 'liner gloves', insulated: 'insulated gloves', mittens: 'mittens' },
+  boots: { sneakers: 'sneakers', insulated: 'insulated boots', winter: 'winter boots' },
+  headwear: { none: 'no hat', hat: 'hat', hatMask: 'hat and face mask' },
+  activity: { rest: 'standing', walking: 'walking', active: 'shoveling' },
+} as const;
+
 export interface Conditions {
   airC: number;
   /** Wind at 10 m, m/s (what weather services report). */

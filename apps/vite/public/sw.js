@@ -1,6 +1,6 @@
 // FrostCast service worker: keeps the app usable in airplane mode.
 // The forecast, thresholds, warnings and voice cues are all in the cached page.
-const CACHE = 'frostcast-v4';
+const CACHE = 'frostcast-v5';
 const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/ice.jpg'];
 
 self.addEventListener('install', (e) => {
@@ -44,4 +44,15 @@ self.addEventListener('fetch', (e) => {
       return res;
     })),
   );
+});
+
+// Tapping a warning brings FrostCast to the front, or opens it.
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil((async () => {
+    const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const open = all.find((c) => new URL(c.url).origin === location.origin);
+    if (open) return open.focus();
+    return self.clients.openWindow('/#forecast');
+  })());
 });

@@ -20,7 +20,7 @@ export function fmtRange(b: Band): string {
   if (b.lo <= 0) return 'now';
   const f = (x: number) => x.toFixed(1);
   if (!isFinite(b.hi)) return `${f(b.lo)}–>240 min`.replace('–>240', '+');
-  return `${f(b.lo)}–${f(b.hi)} min`;
+  return f(b.lo) === f(b.hi) ? `${f(b.lo)} min` : `${f(b.lo)}–${f(b.hi)} min`;
 }
 
 export type Urgency = 'calm' | 'watch' | 'act';
@@ -29,7 +29,6 @@ export function urgencyOf(impairLo: number, frostLo: number): Urgency {
   if (frostLo <= 45 || impairLo <= 12) return 'watch';
   return 'calm';
 }
-export const URGENCY_FILL: Record<Urgency, string> = { calm: '#bfe0fb', watch: 'var(--glacier)', act: 'var(--frost)' };
 
 export function Flake({ className = 'flake' }: { className?: string }) {
   return (
@@ -57,46 +56,15 @@ const paths: Record<string, ReactNode> = {
   play: <><path d="M7 4l13 8-13 8z" /></>,
   stop: <><rect x="6" y="6" width="12" height="12" rx="2" /></>,
   door: <><path d="M14 3H6v18h8M10 12h10M17 9l3 3-3 3" /></>,
+  plan: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4M7 14h3M7 17h6" /></>,
+  plus: <><path d="M12 5v14M5 12h14" /></>,
+  x: <><path d="M6 6l12 12M18 6L6 18" /></>,
 };
 
 export function Icon({ name }: { name: keyof typeof paths | string }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       {paths[name]}
-    </svg>
-  );
-}
-
-/** Simple front-facing figure with four zones. Zone colors come from urgency. */
-export function Figure({ fills, alerts }: { fills: Record<'hands' | 'feet' | 'ears' | 'nose', string>; alerts: Set<string> }) {
-  const zones: { id: 'hands' | 'feet' | 'ears' | 'nose'; pts: [number, number][]; r: number }[] = [
-    { id: 'ears', pts: [[43, 31], [77, 31]], r: 6 },
-    { id: 'nose', pts: [[60, 33]], r: 5 },
-    { id: 'hands', pts: [[19, 146], [101, 146]], r: 9 },
-    { id: 'feet', pts: [[46, 252], [74, 252]], r: 10 },
-  ];
-  return (
-    <svg viewBox="0 0 120 268" role="img" aria-label="Body outline with hands, feet, ears and nose zones">
-      <g className="silhouette-group">
-        {/* limbs: wide ink stroke under a narrower pale stroke = outlined limb */}
-        <g fill="none" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M37 64 L26 104 L20 144 M83 64 L94 104 L100 144" stroke="var(--ink-2)" strokeWidth="15" />
-          <path d="M51 140 L48 198 L46 250 M69 140 L72 198 L74 250" stroke="var(--ink-2)" strokeWidth="19" />
-          <path d="M37 64 L26 104 L20 144 M83 64 L94 104 L100 144" stroke="#eef7ff" strokeWidth="12" />
-          <path d="M51 140 L48 198 L46 250 M69 140 L72 198 L74 250" stroke="#eef7ff" strokeWidth="16" />
-        </g>
-        <path className="silhouette" d="M40 58 Q60 50 80 58 Q88 61 87 72 L82 118 Q81 140 78 146 L42 146 Q39 140 38 118 L33 72 Q32 61 40 58Z" />
-        <rect className="silhouette" x="53" y="44" width="14" height="14" rx="4" />
-        <ellipse className="silhouette" cx="60" cy="30" rx="15" ry="18" />
-      </g>
-      {zones.map((z) =>
-        z.pts.map(([x, y], i) => (
-          <g key={`${z.id}${i}`}>
-            {alerts.has(z.id) && <circle className="zone-ring" cx={x} cy={y} r={z.r + 2} stroke={fills[z.id]} />}
-            <circle className="zone" cx={x} cy={y} r={z.r} fill={fills[z.id]} stroke="white" strokeWidth="2" />
-          </g>
-        )),
-      )}
     </svg>
   );
 }

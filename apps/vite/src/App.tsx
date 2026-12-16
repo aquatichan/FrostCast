@@ -6,19 +6,25 @@ import { updateFromCheck, type EstimatorUpdate } from './model/estimator';
 import { scoreDrop, type TapScore, type TapSession } from './tap/scoring';
 import { getAdvice, summarize, type AdviceContext, type AdviceResult, type FeedEntry } from './advice/client';
 import {
-  cachedWeather, fetchWeather, fmtTemp, fmtWind, getPosition, shareForecast, speak, tempUnit, windUnit,
+  alertUser, cachedWeather, fetchWeather, fmtTemp, fmtWind, fromF, getPosition, speak, tempUnit, toF, toMph, windUnit, withLocation,
 } from './services';
+import { GEAR_PHRASE } from './model/params';
+import { windChillF } from './model/stats';
+import { mins, temp, THIN } from './fmt';
+import { renderShareCard, shareImage } from './ui/shareCard';
 import { INITIAL, usePersistent, type AppState } from './store';
 import { Flake, Icon, fmtRange } from './ui/bits';
-import { ForecastScreen, partViews } from './ui/ForecastScreen';
+import { ForecastScreen, partViews, skinAt, soonestEvent } from './ui/ForecastScreen';
 import { HandCheck } from './ui/HandCheck';
 import { CheckerScreen } from './ui/CheckerScreen';
 import { SettingsScreen } from './ui/SettingsScreen';
 import { StatsScreen } from './ui/StatsScreen';
+import { PlanScreen } from './ui/PlanScreen';
 
-type Tab = 'forecast' | 'stats' | 'check' | 'checker' | 'settings';
+type Tab = 'forecast' | 'plan' | 'stats' | 'check' | 'checker' | 'settings';
 const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: 'forecast', label: 'Forecast', icon: 'forecast' },
+  { id: 'plan', label: 'Plan', icon: 'plan' },
   { id: 'stats', label: 'Stats', icon: 'stats' },
   { id: 'check', label: 'Hand check', icon: 'hand' },
   { id: 'checker', label: 'Checker', icon: 'shield' },
@@ -94,10 +100,10 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [adviceKey]);
 
-  // ---------- Voice cues at the 10 and 5 minute marks (runs offline) ----------
+  // ---------- Warnings at the 10 and 5 minute marks: voice, vibration, notification (all offline) ----------
   const spoken = useRef(new Set<string>());
   useEffect(() => {
-    if (!s.outsideSince || !s.voice) return;
+    if (!s.outsideSince || !(s.voice || s.vibrate || s.notify)) return;
     const cues: { key: string; lo: number; say: (m: number) => string }[] = [
       { key: 'hands', lo: views.hands.impair.lo, say: (m) => `About ${m} minutes to clumsy hands. Warm them soon.` },
     ];
@@ -108,12 +114,14 @@ export default function App() {
         const k = `${s.outsideSince}:${cue.key}:${mark}`;
         if (cue.lo <= mark && !spoken.current.has(k)) {
           [5, 10].filter((m) => m >= mark).forEach((m) => spoken.current.add(`${s.outsideSince}:${cue.key}:${m}`));
-          speak(cue.lo <= 0.5 ? cue.say(0).replace('About 0 minutes to', 'Now at risk of') : cue.say(mark));
+          const text = cue.lo <= 0.5 ? cue.say(0).replace('About 0 minutes to', 'Now at risk of') : cue.say(mark);
+          alertUser(text, { voice: s.voice, vibrate: s.vibrate, notify: s.notify, urgent: cue.key !== 'hands' || mark === 5 });
+          setToast(text);
           return;
         }
       }
     }
-  }, [views, s.outsideSince, s.voice]);
+  }, [views, s.outsideSince, s.voice, s.vibrate, s.notify]);
 
   // ---------- Weather ----------
   const loadWeather = useCallback(async (quiet = false) => {
@@ -150,8 +158,36 @@ export default function App() {
     ].join('\n');
   };
   const onShare = async () => {
-    const r = await shareForecast(forecastText(), s.shareLocation);
-    if (r === 'copied') setToast('Forecast copied. Paste it into a text.');
+    try {
+      const ev = soonestEvent(views);
+      const atMin = s.outsideSince ? elapsedMin : 30;
+      const { skin, colors } = skinAt(fc, atMin);
+      const wc = windChillF(toF(conditions.airC), toMph(conditions.windMs));
+      const fmtP50 = (st: typeof views.hands.impairStats) => (isFinite(st.p50) ? (st.p50 <= 0 ? 'now' : `${mins(st.p50)} min`) : '>240 min');
+      const blob = await renderShareCard({
+        lead: isFinite(ev.band.lo) ? `${ev.kind === 'impair' ? 'Clumsy hands' : `${PART_SPECS[ev.part].label}: frostbite risk`} ${ev.band.lo <= 0 ? 'likely' : 'in'}` : 'No risk forecast',
+        range: isFinite(ev.band.lo) ? fmtRange(ev.band) : 'in the next 4 hours',
+        kind: isFinite(ev.band.lo) ? ev.kind : 'none',
+        sub: ev.kind === 'impair' && isFinite(ev.frost.band.lo)
+          ? `Frostbite risk (${PART_SPECS[ev.frost.part].label.toLowerCase()}) follows in ${fmtRange(ev.frost.band)}`
+          : `Median ${isFinite(ev.stats.p50) ? `${mins(ev.stats.p50)} min` : '>240 min'}`,
+        conditions: `${temp(conditions.airC, s.units, 0)} · wind ${fmtWind(conditions.windMs, s.units)}${THIN}${windUnit(s.units)}${wc.defined ? ` · NWS wind chill ${temp(fromF(wc.value), s.units)}` : ''}${s.outsideSince ? ` · outside ${Math.round(elapsedMin)} min` : ''}`,
+        gear: [GEAR_PHRASE.gloves[conditions.gloves], GEAR_PHRASE.boots[conditions.boots], GEAR_PHRASE.headwear[conditions.headwear], GEAR_PHRASE.activity[conditions.activity], conditions.wet ? 'wet' : 'dry'].join(' · '),
+        parts: PARTS.map((p) => ({
+          label: PART_SPECS[p].label, impairLabel: PART_SPECS[p].impairLabel[0].toUpperCase() + PART_SPECS[p].impairLabel.slice(1),
+          impair: fmtP50(views[p].impairStats), frost: fmtP50(views[p].frostStats), skin: temp(skin[p], s.units), color: colors[p],
+          urgent: views[p].frost.lo <= 15,
+        })),
+        colors,
+        figureCaption: `Skin at ${Math.round(atMin)} min (median)`,
+        footnote: `Times are medians from now. Headline range is the middle 80% of ${fc.runs} simulated people.`,
+        when: new Date().toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }),
+      });
+      const r = await shareImage(blob, await withLocation(forecastText(), s.shareLocation));
+      if (r === 'saved') setToast('Image saved and forecast text copied');
+    } catch (e) {
+      setToast(`Couldn't make the image: ${(e as Error).message}`);
+    }
   };
   const onSpeak = () => {
     const h = views.hands.impair;
@@ -214,6 +250,10 @@ export default function App() {
             onWeather={() => loadWeather(false)} weatherNote={weatherNote} perfusionMult={s.perfusionMult}
             onOpenPart={(part) => { setFocusPart(part); setTab('stats'); }} pending={pending}
           />
+        )}
+        {tab === 'plan' && (
+          <PlanScreen conditions={conditions} personal={personal} units={s.units} online={online}
+            crew={s.crew} setCrew={(crew) => set({ crew })} onWeather={() => loadWeather(false)} weatherStamp={cw?.fetchedAt ?? null} />
         )}
         {tab === 'stats' && (
           <StatsScreen fc={fc} conditions={conditions} personal={personal} units={s.units} elapsedMin={elapsedMin}
