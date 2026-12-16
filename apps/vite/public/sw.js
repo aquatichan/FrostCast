@@ -1,6 +1,6 @@
 // FrostCast service worker: keeps the app usable in airplane mode.
 // The forecast, thresholds, warnings and voice cues are all in the cached page.
-const CACHE = 'frostcast-v5';
+const CACHE = 'frostcast-v6';
 const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/ice.jpg'];
 
 self.addEventListener('install', (e) => {
