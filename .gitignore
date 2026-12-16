@@ -10,3 +10,4 @@ bench-data/
 .next/
 next-env.d.ts
 *.tsbuildinfo
+.vercel
