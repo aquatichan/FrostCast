@@ -21,8 +21,12 @@ export function cachedWeather(): WeatherReading | null {
 
 export function getPosition(timeoutMs = 8000): Promise<GeolocationPosition> {
   return new Promise((resolve, reject) => {
-    if (!('geolocation' in navigator)) return reject(new Error('No location on this device'));
-    navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: timeoutMs, maximumAge: 10 * 60_000 });
+    if (!('geolocation' in navigator)) return reject(new Error('this device has no location'));
+    navigator.geolocation.getCurrentPosition(resolve, (err) => reject(new Error(
+      err.code === 1 ? 'location permission is off for this site'
+        : err.code === 3 ? 'finding your location took too long'
+          : "couldn't find your location",
+    )), { timeout: timeoutMs, maximumAge: 10 * 60_000 });
   });
 }
 
@@ -31,9 +35,12 @@ export async function fetchWeather(lat: number, lon: number): Promise<WeatherRea
   const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(3)}` +
     '&current=temperature_2m,wind_speed_10m,precipitation&wind_speed_unit=ms' +
     '&hourly=temperature_2m,wind_speed_10m,precipitation&forecast_days=2&timezone=auto';
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`Weather service returned ${res.status}`);
+  let res: Response;
+  try { res = await fetch(url, { signal: AbortSignal.timeout(8000) }); }
+  catch (e) { throw new Error((e as Error).name === 'TimeoutError' ? 'the weather service took too long' : "couldn't reach the weather service"); }
+  if (!res.ok) throw new Error(`the weather service returned ${res.status}`);
   const j = await res.json();
+  if (typeof j?.current?.temperature_2m !== 'number' || typeof j?.current?.wind_speed_10m !== 'number') throw new Error('the weather service sent an unexpected reply');
   const w: WeatherReading = {
     airC: j.current.temperature_2m,
     windMs: j.current.wind_speed_10m,

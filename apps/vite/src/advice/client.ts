@@ -82,6 +82,41 @@ export function adviceVars(ctx: AdviceContext) {
 export const ADVICE_URL: string = import.meta.env?.VITE_ADVICE_URL ?? '/api/advice';
 const TIMEOUT_MS = 6000;
 
+/** Plain-language reasons for using on-device advice, keyed by the server's error code. */
+export const FALLBACK_WHY: Record<string, string> = {
+  no_key: "AI advice isn't set up on this server",
+  rate_limited: 'Too many AI requests right now',
+  forbidden: 'AI advice only works from the FrostCast site',
+  bad_request: 'The AI request was malformed',
+  timeout: 'The AI took too long',
+  upstream: 'The AI service had a problem',
+  unreachable: "Couldn't reach the AI service",
+  missing: 'This site has no AI advice service',
+};
+
+export type AdviceStatus = 'ready' | 'no_key' | 'offline' | 'unreachable' | 'off';
+
+/** Is AI advice actually available? Asks the server whether a key is configured. */
+export async function adviceStatus(online: boolean, useClaude: boolean): Promise<AdviceStatus> {
+  if (!useClaude) return 'off';
+  if (!online) return 'offline';
+  try {
+    const res = await fetch(ADVICE_URL, { signal: AbortSignal.timeout(4000), cache: 'no-store' });
+    if (!res.ok) return 'unreachable';
+    return ((await res.json()) as { ready?: boolean }).ready ? 'ready' : 'no_key';
+  } catch {
+    return 'unreachable';
+  }
+}
+
+export const ADVICE_STATUS_TEXT: Record<AdviceStatus, string> = {
+  ready: 'Connected. Claude picks from the approved list, and the checker vets every answer.',
+  no_key: "Not set up on this server (no API key), so you get on-device advice. Warnings don't depend on it.",
+  offline: "You're offline, so you get on-device advice. Warnings keep working.",
+  unreachable: "Couldn't reach the advice service, so you get on-device advice. Warnings don't depend on it.",
+  off: 'Off. On-device advice only.',
+};
+
 export async function getAdvice(
   ctx: AdviceContext, opts: { online: boolean; useClaude: boolean; extra?: string; source?: FeedEntry['source'] },
   onFeed: (e: FeedEntry) => void,
@@ -103,8 +138,12 @@ export async function getAdvice(
       body: JSON.stringify({ summary: summarize(ctx), ids: APPROVED.map((a) => a.id), extra: opts.extra ?? '' }),
       signal: ctrl.signal,
     });
-    if (!res.ok) return local(`Advice service returned ${res.status}`);
-    const raw = (await res.json()).text as string;
+    if (!res.ok) {
+      const code = ((await res.json().catch(() => ({}))) as { code?: string }).code;
+      return local(FALLBACK_WHY[code ?? ''] ?? (res.status === 404 ? FALLBACK_WHY.missing : FALLBACK_WHY.upstream));
+    }
+    const raw = ((await res.json().catch(() => ({}))) as { text?: unknown }).text;
+    if (typeof raw !== 'string' || !raw) return local(FALLBACK_WHY.upstream);
     const check = checkAdvice(raw ?? '', allowedNumbers(ctx));
     onFeed({ at: Date.now(), source: opts.source ?? 'claude', raw: raw ?? '', check, note: opts.extra });
     if (!check.ok || !check.parsed) return local('Checker rejected the AI output');
@@ -115,7 +154,7 @@ export async function getAdvice(
       source: 'claude',
     };
   } catch (e) {
-    return local((e as Error).name === 'AbortError' ? 'Advice timed out' : 'Advice service unreachable');
+    return local((e as Error).name === 'AbortError' ? FALLBACK_WHY.timeout : FALLBACK_WHY.unreachable);
   } finally {
     clearTimeout(timer);
   }

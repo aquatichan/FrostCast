@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { adviceStatus, ADVICE_STATUS_TEXT, type AdviceStatus } from '../advice/client';
 import { RISK_FACTORS, type RiskFactor } from '../model/params';
 import { summarize, validationRows } from '../model/validation';
 import { wilson } from '../model/stats';
@@ -18,6 +19,13 @@ interface Props {
 export function SettingsScreen({ s, set, online, swReady }: Props) {
   const [showValidation, setShowValidation] = useState(false);
   const [notifyNote, setNotifyNote] = useState<string | null>(null);
+  const [aiStatus, setAiStatus] = useState<AdviceStatus | null>(null);
+  useEffect(() => {
+    let live = true;
+    setAiStatus(null);
+    adviceStatus(online, s.useClaude).then((st) => { if (live) setAiStatus(st); });
+    return () => { live = false; };
+  }, [online, s.useClaude]);
   const onNotify = async (on: boolean) => {
     if (!on) { set({ notify: false }); setNotifyNote(null); return; }
     const ok = await enableNotifications();
@@ -51,6 +59,7 @@ export function SettingsScreen({ s, set, online, swReady }: Props) {
           </button>
         </div>
         <div className="control"><Switch label="AI advice (Claude)" desc="Off = on-device advice only. Warnings never depend on it." checked={s.useClaude} onChange={(useClaude) => set({ useClaude })} /></div>
+        <p className={`ai-status ai-${aiStatus ?? 'checking'}`}>{aiStatus ? ADVICE_STATUS_TEXT[aiStatus] : 'Checking the advice service…'}</p>
         <div className="control"><Switch label="Add my location when sharing" checked={s.shareLocation} onChange={(shareLocation) => set({ shareLocation })} /></div>
       </section>
 

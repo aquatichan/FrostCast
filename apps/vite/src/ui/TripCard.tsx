@@ -3,7 +3,7 @@ import type { Personal } from '../model/forecast';
 import { PART_SPECS, type Conditions } from '../model/params';
 import { tripCheck, type TripBase, type TripLevel } from '../model/trip';
 import { Icon } from './bits';
-import { Art } from './LowPolyIcons';
+import { Art, VerdictGem } from './LowPolyIcons';
 
 const PLANS = [10, 20, 30, 45, 60, 90, 120];
 const KEY = 'frostcast.planMin';
@@ -67,7 +67,7 @@ export function TripCard(p: Props) {
       </div>
 
       <div className="trip-verdict">
-        <span className={`trip-tag ${v.cls}`}>{v.tag}</span>
+        <div className="trip-head"><VerdictGem level={r.level} /><span className={`trip-tag ${v.cls}`}>{v.tag}</span></div>
         <p className="trip-line">
           {r.level === 'go' && <>Dressed like this, most people stay safe for {fmt(safeMin).startsWith('more') ? '' : 'about '}{fmt(safeMin)}. That covers your {plan} minutes.</>}
           {r.level === 'careful' && <>No frostbite risk in {plan} minutes, but your hands get clumsy after about {fmt(r.clumsyMin)}. Fine for walking, hard for keys, zips or first aid.</>}

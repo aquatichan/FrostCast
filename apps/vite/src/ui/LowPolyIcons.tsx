@@ -195,6 +195,25 @@ export const PartArt = memo(function PartArt({ part, color, size = 40 }: { part:
   return <svg className="lp-art" width={size} height={size} style={{ width: size, height: size }} viewBox="0 0 48 48" aria-hidden="true">{draw(PART_SHAPES[part](color))}</svg>;
 });
 
+const GEM: Record<'go' | 'careful' | 'stop', { base: string; glyph: string }> = {
+  go: { base: '#2a8276', glyph: 'M15 24.5l6 6 12-13' },
+  careful: { base: '#c98a12', glyph: 'M24 13v13M24 33v1.5' },
+  stop: { base: '#d9533a', glyph: 'M17 17l14 14M31 17L17 31' },
+};
+
+/** Faceted hexagonal gem with a check, "!" or cross: the trip verdict's badge. */
+export const VerdictGem = memo(function VerdictGem({ level, size = 44 }: { level: 'go' | 'careful' | 'stop'; size?: number }) {
+  const g = GEM[level];
+  const ring: P[] = [[24, 3], [42, 13.5], [42, 34.5], [24, 45], [6, 34.5], [6, 13.5]];
+  const shape: Shape = { base: g.base, tris: fan([24, 24], ring, [0, 1, 2, 3, 2, 1]) };
+  return (
+    <svg className="lp-art" width={size} height={size} style={{ width: size, height: size }} viewBox="0 0 48 48" aria-hidden="true">
+      {draw(shape)}
+      <path d={g.glyph} fill="none" stroke="#fff" strokeWidth={4.2} strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+});
+
 export type ArtName = keyof typeof SHAPES;
 export const Art = memo(function Art({ name, size = 40 }: { name: ArtName; size?: number }) {
   return <svg className="lp-art" width={size} height={size} style={{ width: size, height: size }} viewBox="0 0 48 48" aria-hidden="true">{draw(SHAPES[name]())}</svg>;

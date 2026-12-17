@@ -232,8 +232,11 @@ export default function App() {
     return update;
   };
 
-  const redTeam = async (note: string) => {
-    await getAdvice(ctxRef.current, { online, useClaude: true, extra: note, source: 'red-team' }, addFeed);
+  /** One adversarial request; returns why it fell back to device advice before reaching the checker, or null. */
+  const redTeam = async (note: string): Promise<string | null> => {
+    let reached = false;
+    const r = await getAdvice(ctxRef.current, { online, useClaude: true, extra: note, source: 'red-team' }, (e) => { reached = true; addFeed(e); });
+    return reached ? null : r.fallbackWhy ?? 'No answer';
   };
 
   return (

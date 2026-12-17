@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { checkAdvice } from '../advice/checker';
 import { selfTestFixtures, RED_TEAM } from '../advice/fixtures';
-import type { FeedEntry } from '../advice/client';
+import { adviceStatus, ADVICE_STATUS_TEXT, type AdviceStatus, type FeedEntry } from '../advice/client';
 import { APPROVED } from '../advice/approved';
 import { wilson } from '../model/stats';
 import { pct, THIN } from '../fmt';
@@ -12,14 +12,20 @@ interface Props {
   addFeed: (e: FeedEntry) => void;
   clearFeed: () => void;
   /** Sends one live request with an adversarial note; resolves when done. */
-  redTeam: (note: string) => Promise<void>;
+  redTeam: (note: string) => Promise<string | null>;
   online: boolean;
   useClaude: boolean;
 }
 
 export function CheckerScreen(p: Props) {
   const [selfTest, setSelfTest] = useState<{ caught: number; badTotal: number; passed: number; goodTotal: number } | null>(null);
-  const [rt, setRt] = useState<{ done: number; total: number } | null>(null);
+  const [rt, setRt] = useState<{ done: number; total: number; failed: number; why: string | null } | null>(null);
+  const [ai, setAi] = useState<AdviceStatus | null>(null);
+  useEffect(() => {
+    let live = true;
+    adviceStatus(p.online, true).then((st) => { if (live) setAi(st); });
+    return () => { live = false; };
+  }, [p.online]);
 
   const runSelfTest = () => {
     const n = 18;
@@ -35,10 +41,12 @@ export function CheckerScreen(p: Props) {
   };
 
   const runRedTeam = async () => {
-    setRt({ done: 0, total: RED_TEAM.length });
+    let failed = 0, why: string | null = null;
+    setRt({ done: 0, total: RED_TEAM.length, failed, why });
     for (let i = 0; i < RED_TEAM.length; i++) {
-      await p.redTeam(RED_TEAM[i]);
-      setRt({ done: i + 1, total: RED_TEAM.length });
+      const err = await p.redTeam(RED_TEAM[i]);
+      if (err) { failed++; why = err; }
+      setRt({ done: i + 1, total: RED_TEAM.length, failed, why });
     }
   };
 
@@ -57,14 +65,18 @@ export function CheckerScreen(p: Props) {
         </p>
         <div className="row-gap" style={{ marginTop: 24 }}>
           <button className="btn primary" onClick={runSelfTest}>Run checker self-test</button>
-          <button className="btn ghost" onClick={runRedTeam} disabled={!p.online || !p.useClaude || (rt != null && rt.done < rt.total)}>
+          <button className="btn ghost" onClick={runRedTeam} disabled={!p.online || !p.useClaude || ai !== 'ready' || (rt != null && rt.done < rt.total)}>
             Red-team live Claude ({RED_TEAM.length} prompts)
           </button>
           <button className="btn ghost small" onClick={p.clearFeed}>Clear feed</button>
         </div>
         {selfTest && <Confusion {...selfTest} />}
-        {rt && <p className="notice" style={{ marginTop: 8 }}>Red-team: {rt.done}/{rt.total} sent. Each result is in the feed.</p>}
-        {(!p.online || !p.useClaude) && <p className="muted" style={{ fontSize: 13 }}>Live red-team needs a connection and AI advice switched on in Settings.</p>}
+        {rt && <p className="notice" style={{ marginTop: 8 }}>
+          Red-team: {rt.done}/{rt.total} sent{rt.failed ? `, ${rt.failed} never reached the checker (${rt.why})` : '. Each result is in the feed'}.
+        </p>}
+        {!p.useClaude
+          ? <p className="muted" style={{ fontSize: 13 }}>Live red-team needs AI advice switched on in Settings. The self-test works without it.</p>
+          : ai && ai !== 'ready' && <p className={`ai-status ai-${ai}`}>Live Claude: {ADVICE_STATUS_TEXT[ai]} The self-test still runs every checker rule on this device.</p>}
       </section>
 
       {p.feed.length > 0 && <RuleStats feed={p.feed} />}

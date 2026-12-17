@@ -628,9 +628,9 @@ figcaption .lp-art { vertical-align: middle; margin-right: 4px; }
 .slab.t3 h2 .lp-art { width: 32px !important; height: 32px !important; }
 
 /* ---------- Before you go ---------- */
-.trip { border-left: 4px solid var(--glacier); }
-.trip.trip-careful { border-left-color: #d89a1c; }
-.trip.trip-stop { border-left-color: var(--frost); }
+/* Verdict: a faceted gem beside the tag, in the same low-poly style as the figure */
+.trip-head { display: flex; align-items: center; gap: 12px; }
+.trip-head .lp-art { filter: drop-shadow(0 3px 4px rgba(11, 36, 66, 0.2)); }
 .trip-ask { display: grid; gap: 12px; margin-bottom: 20px; }
 .trip-ask > span { font-size: 18px; font-weight: 500; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -670,3 +670,6 @@ figcaption .lp-art { vertical-align: middle; margin-right: 4px; }
   .fix { flex-direction: column; align-items: flex-start; gap: 4px; }
   .trip-count b { font-size: 56px; }
 }
+.ai-status { margin: 4px 0 12px; font-size: 13px; line-height: 18px; color: var(--ink-3); }
+.ai-status.ai-ready { color: var(--ok-ink); }
+.ai-status.ai-no_key, .ai-status.ai-unreachable { color: var(--warn-ink); }

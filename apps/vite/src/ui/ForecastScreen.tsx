@@ -129,6 +129,7 @@ export function ForecastScreen(p: Props) {
               <span className={`chip ${p.advice.source === 'claude' ? 'ok' : ''}`}>
                 {p.advice.source === 'claude' ? 'Picked by Claude · passed checker' : 'On-device advice'}
               </span>
+              {p.advice.source === 'device' && p.advice.fallbackWhy && p.advice.fallbackWhy !== 'AI advice is off' && <span className="muted">{p.advice.fallbackWhy}</span>}
               {p.adviceLoading && <span>Updating…</span>}
               <button className="btn ghost small" onClick={p.onSpeak}><Icon name="speak" /> Read aloud</button>
             </div>

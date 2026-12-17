@@ -1,7 +1,10 @@
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import { fileURLToPath } from 'node:url';
 
-/** Serves api/advice.ts at /api/advice during `npm run dev` and `npm run preview`. */
+const ADVICE_FILE = fileURLToPath(new URL('../../api/advice.ts', import.meta.url));
+
+/** Serves the repo-root api/advice.ts at /api/advice during `npm run dev` and `npm run preview`. */
 function adviceApi(mode: string): Plugin {
   const env = loadEnv(mode, process.cwd(), '');
   if (env.ANTHROPIC_API_KEY) process.env.ANTHROPIC_API_KEY = env.ANTHROPIC_API_KEY;
@@ -12,7 +15,7 @@ function adviceApi(mode: string): Plugin {
         for await (const c of req) chunks.push(c as Buffer);
         const request = new Request('http://local/api/advice', {
           method: req.method,
-          headers: { 'content-type': 'application/json' },
+          headers: { 'content-type': 'application/json', host: 'local', ...(req.headers.origin ? { origin: String(req.headers.origin).replace(/^https?:\/\/[^/]+/, 'http://local') } : {}) },
           body: req.method === 'POST' ? Buffer.concat(chunks).toString() : undefined,
         });
         const mod = await load();
@@ -29,10 +32,10 @@ function adviceApi(mode: string): Plugin {
   return {
     name: 'advice-api',
     configureServer(server) {
-      mount(server.middlewares.use.bind(server.middlewares), () => server.ssrLoadModule('/api/advice.ts'));
+      mount(server.middlewares.use.bind(server.middlewares), () => server.ssrLoadModule(ADVICE_FILE));
     },
     configurePreviewServer(server) {
-      mount(server.middlewares.use.bind(server.middlewares), () => import('./api/advice.ts'));
+      mount(server.middlewares.use.bind(server.middlewares), () => import(ADVICE_FILE));
     },
   };
 }
