@@ -55,15 +55,6 @@ export function StatsScreen(p: Props) {
       </section>
 
       <section className="slab reveal span-all">
-        <h2>Minutes to each threshold <span className="hint">from stepping outside · quantiles across n{THIN}={THIN}{fc.runs}</span></h2>
-        <QuantileTable fc={fc} elapsedMin={p.outside ? p.elapsedMin : null} />
-        <p className="footnote">
-          P50 95% CI is the distribution-free order-statistic interval: Monte Carlo sampling error only. It does not include model error, which is larger.
-          “Reached” = share of simulated people who cross the threshold within {fc.meta.horizonMin}{THIN}min; the rest never do (cold-induced vasodilation or enough insulation holds them above it).
-        </p>
-      </section>
-
-      <section className="slab reveal span-all">
         <h2>Out of 100 people dressed like you <span className="hint">drag to change the time</span></h2>
         <PastChart fc={fc} elapsedMin={p.outside ? p.elapsedMin : null} />
       </section>
@@ -81,6 +72,18 @@ export function StatsScreen(p: Props) {
       </section>
 
       <EvidenceSection />
+
+      <details className="internals span-all">
+        <summary>Model internals: the full tables behind every number</summary>
+        <div className="grid">
+      <section className="slab reveal span-all">
+        <h2>Minutes to each threshold <span className="hint">from stepping outside · quantiles across n{THIN}={THIN}{fc.runs}</span></h2>
+        <QuantileTable fc={fc} elapsedMin={p.outside ? p.elapsedMin : null} />
+        <p className="footnote">
+          P50 95% CI is the distribution-free order-statistic interval: Monte Carlo sampling error only. It does not include model error, which is larger.
+          “Reached” = share of simulated people who cross the threshold within {fc.meta.horizonMin}{THIN}min; the rest never do (cold-induced vasodilation or enough insulation holds them above it).
+        </p>
+      </section>
 
       <section className="slab reveal span-all">
         <h2>Heat balance at the start <span className="hint">typical person · SI units</span></h2>
@@ -153,6 +156,8 @@ export function StatsScreen(p: Props) {
         </div>
         <p className="footnote">Temperatures shown in {units === 'us' ? '°F' : '°C'} convert from the model's °C; differences use ×1.8 (e.g. {tempDelta(5, units)} per 5{THIN}°C).</p>
       </section>
+        </div>
+      </details>
     </div>
   );
 }

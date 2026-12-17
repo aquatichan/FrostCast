@@ -255,7 +255,7 @@ export default function App() {
             fc={fc} views={views} conditions={s.conditions} setConditions={setConditions} units={s.units}
             elapsedMin={elapsedMin} outside={!!s.outsideSince} onToggleOutside={toggleOutside} onGotWet={gotWet}
             advice={advice} adviceLoading={adviceLoading} onSpeak={onSpeak} onShare={onShare}
-            onWeather={() => loadWeather(false)} weatherNote={weatherNote} perfusionMult={s.perfusionMult}
+            onWeather={() => loadWeather(false)} weatherNote={weatherNote} weatherLive={s.conditionsFromWeather} online={online} perfusionMult={s.perfusionMult}
             onOpenPart={(part) => { setFocusPart(part); setTab('stats'); }} pending={pending}
           />
         )}

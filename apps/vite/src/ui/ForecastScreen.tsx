@@ -5,9 +5,10 @@ import { mins, num, pct, temp, THIN } from '../fmt';
 import { minuteTicks } from './StatsScreen';
 import { GEAR_LABELS, PART_SPECS, PARTS, type Conditions, type PartId } from '../model/params';
 import type { AdviceResult } from '../advice/client';
-import { fmtTemp, fmtWind, fromF, fromMph, tempUnit, toF, toMph, windUnit, type UnitSystem } from '../services';
+import { cachedWeather, fmtTemp, fmtWind, fromF, fromMph, tempUnit, toF, toMph, windUnit, type UnitSystem } from '../services';
 import { Icon, Seg, Switch, fmtRange, urgencyOf, useNarrow } from './bits';
 import { LowPolyFigure, tempColor } from './LowPolyFigure';
+import { FirstAid, LocalBar, PhoneCard } from './EmergencySection';
 import { GRID, RefLine, SURFACE, Tip, useHoverX } from './chart';
 
 export interface PartView { part: PartId; impair: Band; frost: Band; impairStats: TimeStats; frostStats: TimeStats }
@@ -42,6 +43,8 @@ interface Props {
   onShare: () => void;
   onWeather: () => void;
   weatherNote: string;
+  weatherLive: boolean;
+  online: boolean;
   perfusionMult: number;
   onOpenPart: (p: PartId) => void;
   pending: boolean;
@@ -57,6 +60,7 @@ export function ForecastScreen(p: Props) {
 
   return (
     <div className="grid forecast-grid">
+      <LocalBar weather={cachedWeather()} live={p.weatherLive} units={units} online={p.online} onWeather={p.onWeather} />
       <section className="slab strong hero reveal span-all" style={{ ['--frostiness' as string]: frostiness }} aria-live="polite">
         <div className="eyebrow">
           {p.outside ? `Outside for ${fmtClock(p.elapsedMin)}` : 'If you head out now'} · {temp(c.airC, units, 0)}, wind {fmtWind(c.windMs, units)}{THIN}{windUnit(units)}
@@ -77,6 +81,8 @@ export function ForecastScreen(p: Props) {
             : null}
           Ranges cover the middle 80% (P10–P90) of {p.fc.runs} simulated people{p.perfusionMult !== 1 ? `, tuned by your hand checks (perfusion ×${num(p.perfusionMult, 2)})` : ''}.
         </p>
+        <details className="numbers">
+          <summary>Show the numbers</summary>
         {isFinite(soonest.stats.p50) && (
           <div className="hero-stats">
             <Stat k="Median (P50)" v={`${mins(soonest.stats.p50)}${THIN}min`} sub={`95% CI ${mins(soonest.stats.ci50[0])}–${mins(soonest.stats.ci50[1])}`} />
@@ -88,6 +94,7 @@ export function ForecastScreen(p: Props) {
         <div className="hero-meta">
           {p.fc.runs} runs × 4 parts · Δt {p.fc.meta.dtSec}{THIN}s · computed in {num(p.fc.meta.computeMs, 0)}{THIN}ms{p.pending ? ' · updating' : ''}
         </div>
+        </details>
         <div className="hero-actions">
           <button className={`btn ${p.outside ? 'ghost' : 'primary'}`} onClick={p.onToggleOutside}>
             <Icon name="door" /> {p.outside ? "I'm back inside" : "I'm heading out"}
@@ -122,6 +129,9 @@ export function ForecastScreen(p: Props) {
         <HandCurve fc={p.fc} elapsedMin={p.outside ? p.elapsedMin : null} units={units} />
       </section>
 
+      <PhoneCard airC={c.airC} />
+      <FirstAid />
+
       <section className="slab reveal advice span-all" style={{ animationDelay: '300ms' }}>
         <h2>What to do</h2>
         {p.advice ? (
@@ -132,7 +142,6 @@ export function ForecastScreen(p: Props) {
               <span className={`chip ${p.advice.source === 'claude' ? 'ok' : ''}`}>
                 {p.advice.source === 'claude' ? 'Picked by Claude · passed checker' : 'On-device advice'}
               </span>
-              {p.advice.fallbackWhy && <span>{p.advice.fallbackWhy}</span>}
               {p.adviceLoading && <span>Updating…</span>}
               <button className="btn ghost small" onClick={p.onSpeak}><Icon name="speak" /> Read aloud</button>
             </div>

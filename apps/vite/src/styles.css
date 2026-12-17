@@ -551,3 +551,23 @@ td.num { font-family: var(--mono); white-space: nowrap; }
 .ev-stricter, .ev-key.ev-stricter { background: rgba(224, 83, 58, 0.14); }
 .ev-looser, .ev-key.ev-looser { background: rgba(42, 130, 118, 0.14); }
 .ev-key { display: inline-block; width: 14px; height: 14px; border-radius: 4px; margin-right: 8px; vertical-align: middle; }
+
+/* Emergency cards */
+.phone-title { margin: 0 0 8px; font-size: 16px; font-weight: 500; }
+.phone-title.shutoff, .phone-title.likely { color: var(--act, #b3361f); }
+.tips { margin: 0 0 12px; padding-left: 20px; display: grid; gap: 4px; font-size: 14px; color: var(--ink-2); }
+.first-aid summary { cursor: pointer; font-size: 15px; font-weight: 500; padding: 4px 0; }
+.first-aid .steps { margin: 12px 0; padding-left: 22px; display: grid; gap: 8px; font-size: 14px; color: var(--ink-2); }
+.first-aid .urgent { margin: 12px 0; padding: 12px 16px; border-radius: 12px; font-size: 14px; background: rgba(179, 54, 31, 0.1); }
+.first-aid h2 svg { width: 18px; height: 18px; }
+.hero .numbers { margin-top: 12px; }
+.hero .numbers summary { cursor: pointer; font-size: 13px; color: var(--ink-3); padding: 4px 0; }
+.internals { grid-column: 1 / -1; }
+.internals > summary { cursor: pointer; padding: 16px 20px; border-radius: 16px; font-size: 15px; font-weight: 500; background: rgba(255,255,255,0.5); }
+.internals[open] > summary { margin-bottom: 16px; }
+.local-bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding-block: 16px; }
+.local-title { margin: 0 0 4px; font-size: 18px; font-weight: 500; }
+.local-now { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.local-temp { font-size: 32px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.local-meta { font-size: 14px; color: var(--ink-2); }
+.local-actions { display: flex; align-items: center; gap: 12px; }
