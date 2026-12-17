@@ -5,6 +5,7 @@ import { BREAK_MIN, SHIFT_MIN, acgihCell, type AcgihCell, type ShiftNeed, type S
 import { useWorkerResult } from '../model/usePlan';
 import { temp, THIN } from '../fmt';
 import { toF, toMph, type UnitSystem } from '../services';
+import { Art } from './LowPolyIcons';
 
 export const acgihText = (cell: AcgihCell) =>
   cell === 'none' ? 'no special schedule at this temperature and wind'
@@ -32,7 +33,7 @@ export function ShiftSection({ conditions: c, personal, units }: { conditions: C
   const windy = toMph(c.windMs) >= 5;
   return (
     <section className="slab reveal" style={{ animationDelay: '90ms' }}>
-      <h2>Working outside for 4 hours <span className="hint">{pending ? 'working it out…' : `${BREAK_MIN}-minute warm-ups indoors`}</span></h2>
+      <h2><Art name="clock" /> <span>Working outside for 4 hours</span> <span className="hint">{pending ? 'working it out…' : `${BREAK_MIN}-minute warm-ups indoors`}</span></h2>
       <div className="seg" style={{ maxWidth: 440, marginBottom: 16 }}>
         <button aria-pressed={need === 'injury'} onClick={() => setNeed('injury')}>Avoid frostbite</button>
         <button aria-pressed={need === 'dexterity'} onClick={() => setNeed('dexterity')}>Keep hands nimble too</button>

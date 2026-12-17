@@ -6,6 +6,7 @@ import { histogram, welch } from '../model/stats';
 import { num, pct, temp, THIN } from '../fmt';
 import { Icon } from './bits';
 import type { UnitSystem } from '../services';
+import { Art } from './LowPolyIcons';
 
 const TARGET_R = 28; // px; 56 px targets are bigger than Apple's 44 pt minimum
 const TARGET_TTL = 1400; // ms before an untapped target jumps
@@ -182,7 +183,7 @@ export function HandCheck(p: Props) {
 
   return (
     <div className="grid" style={{ gap: 16 }}>
-      <section className="slab strong reveal">
+      <section className="slab t1 reveal">
         <div className="eyebrow">Hand check · 20 seconds</div>
         <h2 className="page-title">
           Your own hands check the forecast
@@ -247,8 +248,8 @@ export function HandCheck(p: Props) {
 
       {p.checks.length > 0 && <CheckHistory checks={p.checks} units={p.units} />}
 
-      <section className="slab reveal">
-        <h2>Saved runs <span className="hint">replay runs the same scoring on saved taps</span></h2>
+      <section className="slab t3 reveal">
+        <h2><Art name="clock" /> <span>Saved runs</span> <span className="hint">replay runs the same scoring on saved taps</span></h2>
         {p.sessions.length === 0 ? <p className="muted">No runs yet.</p> : (
           <div className="list">
             {[...p.sessions].reverse().slice(0, 12).map((s) => {
@@ -288,7 +289,7 @@ function Result({ session, score, update, baseline, baselineSession, units }: {
   const peak = Math.max(1, ...bins);
   const ms = (x: number | null) => (x == null ? '–' : `${num(x, 0)}${THIN}ms`);
   return (
-    <section className="slab strong reveal" aria-live="polite">
+    <section className="slab t1 reveal" aria-live="polite">
       <h2>
         {session.kind === 'practice' ? 'Practice round' : session.kind === 'baseline' ? 'Baseline' : 'Hand check'} result
         <span className={`chip ${score.label}`}>{score.label}</span>
@@ -350,7 +351,7 @@ function CheckHistory({ checks, units }: { checks: Props['checks']; units: UnitS
   const say = { faster: 'Your hands are cooling faster than forecast. Warnings now come sooner.', slower: 'Your hands are staying warmer than forecast. Warnings now come later.', 'as-forecast': 'Your hands match the forecast.' } as const;
   return (
     <section className="slab reveal">
-      <h2>Hand checks so far</h2>
+      <h2><Art name="clock" /> <span>Hand checks so far</span></h2>
       <ol className="check-list">
         {checks.map((c, i) => (
           <li key={c.at} className={`v-${c.verdict}`}>

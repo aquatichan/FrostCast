@@ -571,3 +571,58 @@ td.num { font-family: var(--mono); white-space: nowrap; }
 .local-temp { font-size: 32px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .local-meta { font-size: 14px; color: var(--ink-2); }
 .local-actions { display: flex; align-items: center; gap: 12px; }
+
+/* ---------- Three container tiers, all carved from the same ice ----------
+   t1  the answer: densest frost, deep shadow, the largest type
+   t2  the working panels (default)
+   t3  reference and fallback: flat sheet of ice, no shadow, smaller type */
+body { font-size: 16px; }
+.slab {
+  background:
+    linear-gradient(rgba(242, 249, 255, 0.76), rgba(242, 249, 255, 0.76)),
+    url('/ice.jpg') center / cover;
+  box-shadow: 0 1px 2px rgba(11, 36, 66, 0.06), 0 6px 16px rgba(11, 36, 66, 0.06);
+}
+.slab h2 { font-size: 18px; line-height: 24px; align-items: center; gap: 12px; }
+.slab h2 .hint { font-size: 13px; }
+.slab h2 .lp-art { flex: none; filter: drop-shadow(0 2px 2px rgba(11, 36, 66, 0.15)); }
+
+.slab.t1 {
+  background:
+    linear-gradient(160deg, rgba(250, 253, 255, 0.9), rgba(238, 247, 255, 0.8)),
+    url('/ice.jpg') center / cover;
+  border-color: rgba(255, 255, 255, 0.95);
+  box-shadow: 0 1px 2px rgba(11, 36, 66, 0.08), 0 18px 40px rgba(11, 36, 66, 0.14);
+  padding: 32px;
+}
+.slab.t1 > h2:not(.page-title):not(.headline) { font-size: 22px; line-height: 28px; }
+.slab.t1.advice .text { font-size: 24px; line-height: 32px; font-weight: 500; margin: 0 0 8px; }
+
+.slab.t3 {
+  background:
+    linear-gradient(rgba(233, 243, 251, 0.88), rgba(233, 243, 251, 0.88)),
+    url('/ice.jpg') center / cover;
+  border: 1px solid rgba(11, 36, 66, 0.1);
+  box-shadow: none;
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+  padding: 20px;
+  font-size: 14px;
+}
+.slab.t3 h2 { font-size: 16px; line-height: 20px; }
+.slab.t3 h2 .lp-art { width: 32px; height: 32px; }
+
+.local-bar.slab { padding-block: 16px; }
+
+/* Part pictures beside each row and panel */
+.part-times b { display: flex; align-items: center; gap: 8px; }
+.people-head b, .people-head > b { display: inline-flex; align-items: center; gap: 8px; }
+figcaption .lp-art { vertical-align: middle; margin-right: 4px; }
+@media (min-width: 960px) {
+  .forecast-grid .phone-card, .forecast-grid .first-aid { align-self: stretch; }
+}
+@media (max-width: 620px) {
+  .slab.t1 { padding: 24px 20px; }
+  .slab.t1.advice .text { font-size: 20px; line-height: 28px; }
+}
+.lp-art { flex: none; display: inline-block; max-width: none; }
+.slab.t3 h2 .lp-art { width: 32px !important; height: 32px !important; }

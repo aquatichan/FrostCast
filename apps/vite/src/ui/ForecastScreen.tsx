@@ -9,6 +9,8 @@ import { cachedWeather, fmtTemp, fmtWind, fromF, fromMph, tempUnit, toF, toMph, 
 import { Icon, Seg, Switch, fmtRange, urgencyOf, useNarrow } from './bits';
 import { LowPolyFigure, tempColor } from './LowPolyFigure';
 import { FirstAid, LocalBar, PhoneCard } from './EmergencySection';
+import { Art, PartArt } from './LowPolyIcons';
+import { PART_COLOR } from './StatsScreen';
 import { GRID, RefLine, SURFACE, Tip, useHoverX } from './chart';
 
 export interface PartView { part: PartId; impair: Band; frost: Band; impairStats: TimeStats; frostStats: TimeStats }
@@ -61,7 +63,7 @@ export function ForecastScreen(p: Props) {
   return (
     <div className="grid forecast-grid">
       <LocalBar weather={cachedWeather()} live={p.weatherLive} units={units} online={p.online} onWeather={p.onWeather} />
-      <section className="slab strong hero reveal span-all" style={{ ['--frostiness' as string]: frostiness }} aria-live="polite">
+      <section className="slab t1 hero reveal span-all" style={{ ['--frostiness' as string]: frostiness }} aria-live="polite">
         <div className="eyebrow">
           {p.outside ? `Outside for ${fmtClock(p.elapsedMin)}` : 'If you head out now'} · {temp(c.airC, units, 0)}, wind {fmtWind(c.windMs, units)}{THIN}{windUnit(units)}
           {wc.defined && <> · NWS wind chill {temp(fromF(wc.value), units, 1)}</>}
@@ -109,31 +111,9 @@ export function ForecastScreen(p: Props) {
         )}
       </section>
 
-      <section className="slab reveal" style={{ animationDelay: '60ms' }}>
-        <h2>Each body part <span className="hint">P50 min (P10–P90) · tap for stats</span></h2>
-        <BodyMap views={views} onOpen={p.onOpenPart} fc={p.fc} units={units} nowMin={p.outside ? p.elapsedMin : null} />
-      </section>
 
-      <section className="slab reveal" style={{ animationDelay: '120ms' }}>
-        <h2>Conditions <span className="hint">{p.weatherNote}</span></h2>
-        <Controls c={c} set={set} units={units} onWeather={p.onWeather} />
-      </section>
-
-      <section className="slab reveal timeline" style={{ animationDelay: '180ms' }}>
-        <h2>How long until… <span className="hint">typical person, from when you step out</span></h2>
-        <Timeline views={views} />
-      </section>
-
-      <section className="slab reveal curve" style={{ animationDelay: '240ms' }}>
-        <h2>How cold your fingers get <span className="hint">typical person · hover for numbers</span></h2>
-        <HandCurve fc={p.fc} elapsedMin={p.outside ? p.elapsedMin : null} units={units} />
-      </section>
-
-      <PhoneCard airC={c.airC} />
-      <FirstAid />
-
-      <section className="slab reveal advice span-all" style={{ animationDelay: '300ms' }}>
-        <h2>What to do</h2>
+      <section className="slab t1 reveal advice span-all" style={{ animationDelay: '60ms' }}>
+        <h2><Art name="snow" /> <span>What to do now</span></h2>
         {p.advice ? (
           <>
             <p className="text">{p.advice.text}</p>
@@ -151,6 +131,29 @@ export function ForecastScreen(p: Props) {
           FrostCast is a screening aid, not clinically validated, and it never diagnoses. If skin turns white, grey or waxy, or stays numb after rewarming, get medical help.
         </p>
       </section>
+
+      <section className="slab reveal" style={{ animationDelay: '120ms' }}>
+        <h2><span>Each body part</span> <span className="hint">P50 min (P10–P90) · tap for stats</span></h2>
+        <BodyMap views={views} onOpen={p.onOpenPart} fc={p.fc} units={units} nowMin={p.outside ? p.elapsedMin : null} />
+      </section>
+
+      <section className="slab reveal timeline" style={{ animationDelay: '120ms' }}>
+        <h2><Art name="clock" /> <span>How long until…</span> <span className="hint">typical person, from when you step out</span></h2>
+        <Timeline views={views} />
+      </section>
+
+      <section className="slab reveal" style={{ animationDelay: '180ms' }}>
+        <h2><Art name="thermometer" /> <span>Conditions</span> <span className="hint">{p.weatherNote}</span></h2>
+        <Controls c={c} set={set} units={units} />
+      </section>
+
+      <section className="slab reveal curve" style={{ animationDelay: '180ms' }}>
+        <h2><PartArt part="hands" color={PART_COLOR.hands} /> <span>How cold your fingers get</span> <span className="hint">typical person · hover for numbers</span></h2>
+        <HandCurve fc={p.fc} elapsedMin={p.outside ? p.elapsedMin : null} units={units} />
+      </section>
+
+      <PhoneCard airC={c.airC} />
+      <FirstAid />
     </div>
   );
 }
@@ -271,7 +274,7 @@ function Timeline({ views }: { views: Record<PartId, PartView> }) {
     <ul className="part-times">
       {order.map((p) => (
         <li key={p}>
-          <b>{PART_SPECS[p].label}</b>
+          <b><PartArt part={p} color={PART_COLOR[p]} size={32} />{PART_SPECS[p].label}</b>
           <span className={`pt-cell t-${tone(views[p].impair)}`}><small>Gets numb or clumsy</small>{say(views[p].impair)}</span>
           <span className={`pt-cell t-${tone(views[p].frost)}`}><small>Frostbite risk</small>{say(views[p].frost)}</span>
         </li>
@@ -330,7 +333,7 @@ function HandCurve({ fc, elapsedMin, units }: { fc: Forecast; elapsedMin: number
   );
 }
 
-function Controls({ c, set, units, onWeather }: { c: Conditions; set: (p: Partial<Conditions>) => void; units: UnitSystem; onWeather: () => void }) {
+function Controls({ c, set, units }: { c: Conditions; set: (p: Partial<Conditions>) => void; units: UnitSystem }) {
   const us = units === 'us';
   const tVal = fmtTemp(c.airC, units);
   const wVal = fmtWind(c.windMs, units);
@@ -357,7 +360,6 @@ function Controls({ c, set, units, onWeather }: { c: Conditions; set: (p: Partia
       <div className="control"><span className="lbl">Feet</span><Seg label="Boots" value={c.boots} options={GEAR_LABELS.boots} onChange={(boots) => set({ boots })} /></div>
       <div className="control"><span className="lbl">Head</span><Seg label="Headwear" value={c.headwear} options={GEAR_LABELS.headwear} onChange={(headwear) => set({ headwear })} /></div>
       <div className="control"><span className="lbl">Activity</span><Seg label="Activity" value={c.activity} options={GEAR_LABELS.activity} onChange={(activity) => set({ activity })} /></div>
-      <div className="control"><button className="btn ghost small" onClick={onWeather}><Icon name="locate" /> Use weather where I am</button></div>
     </div>
   );
 }

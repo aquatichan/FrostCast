@@ -14,6 +14,7 @@ import { mins, num, pct, temp, tempDelta, wind, THIN } from '../fmt';
 import { ENGINE_VERSION, H_NATURAL, H_RADIATIVE, H_WIND_COEF, H_WIND_EXP, T_ARTERIAL_C } from '@frostcast/engine';
 const ENGINE_H = { nat: H_NATURAL, rad: H_RADIATIVE, coef: H_WIND_COEF, exp: H_WIND_EXP };
 import { GRID, RefLine, SURFACE, Tip, useHoverX } from './chart';
+import { Art, PartArt } from './LowPolyIcons';
 
 export const PART_COLOR: Record<PartId, string> = { hands: '#257de0', feet: '#e76624', ears: '#00b894', nose: '#e8ac00' };
 
@@ -40,7 +41,7 @@ export function StatsScreen(p: Props) {
 
   return (
     <div className="grid stats-grid">
-      <section className="slab strong reveal span-all">
+      <section className="slab t1 reveal span-all">
         <div className="eyebrow">Model statistics {p.pending && '· recomputing…'}</div>
         <h2 className="page-title">
           {fc.runs} simulated people, {PARTS.length} body parts, {fc.meta.horizonMin} minutes
@@ -55,20 +56,20 @@ export function StatsScreen(p: Props) {
       </section>
 
       <section className="slab reveal span-all">
-        <h2>Out of 100 people dressed like you <span className="hint">drag to change the time</span></h2>
+        <h2><Art name="people" /> <span>Out of 100 people dressed like you</span> <span className="hint">drag to change the time</span></h2>
         <PastChart fc={fc} elapsedMin={p.outside ? p.elapsedMin : null} />
       </section>
 
       <section className="slab reveal span-all">
-        <h2>How cold each part gets <span className="hint">typical person · hover for numbers</span></h2>
-        <div className="multiples">
-          {PARTS.map((part) => <SkinPanel key={part} part={part} fc={fc} units={units} elapsedMin={p.outside ? p.elapsedMin : null} focus={p.focusPart === part} />)}
-        </div>
+        <h2><Art name="scales" /> <span>What would change it most</span> <span className="hint">minutes gained or lost, one change at a time</span></h2>
+        <Tornado sens={sens} units={units} />
       </section>
 
       <section className="slab reveal span-all">
-        <h2>What would change it most <span className="hint">minutes gained or lost, one change at a time</span></h2>
-        <Tornado sens={sens} units={units} />
+        <h2><Art name="thermometer" /> <span>How cold each part gets</span> <span className="hint">typical person · hover for numbers</span></h2>
+        <div className="multiples">
+          {PARTS.map((part) => <SkinPanel key={part} part={part} fc={fc} units={units} elapsedMin={p.outside ? p.elapsedMin : null} focus={p.focusPart === part} />)}
+        </div>
       </section>
 
       <EvidenceSection />
@@ -244,7 +245,7 @@ function PastChart({ fc, elapsedMin }: { fc: Forecast; elapsedMin: number | null
           const nF = Math.round(fr * 100), nI = Math.max(nF, Math.round(imp * 100));
           return (
             <li key={part}>
-              <div className="people-head"><b>{PART_SPECS[part].label}</b>
+              <div className="people-head"><b><PartArt part={part} color={PART_COLOR[part]} size={32} />{PART_SPECS[part].label}</b>
                 <span>{nI === 0 ? 'everyone fine' : <><b>{nI}</b> of 100 numb or clumsy{nF > 0 ? <>, <b className="fr">{nF}</b> at frostbite risk</> : ''}</>}</span>
               </div>
               <div className="pdots" role="img" aria-label={`${PART_SPECS[part].label}: ${nI} of 100 numb or clumsy, ${nF} at frostbite risk`}>
@@ -280,7 +281,7 @@ function SkinPanel({ part, fc, units, elapsedMin, focus }: { part: PartId; fc: F
   const close = Math.abs(y(imp) - y(FROSTBITE_C)) < 16;
   return (
     <figure className={`panel ${focus ? 'focus' : ''}`} id={`stats-${part}`}>
-      <figcaption><Dot part={part} /><b>{PART_SPECS[part].label}</b>
+      <figcaption><PartArt part={part} color={PART_COLOR[part]} size={32} /><b>{PART_SPECS[part].label}</b>
         <span className="muted mono" style={{ marginLeft: 'auto', fontSize: 12 }}>
           {now != null ? <>now P50 {temp(mid[now], units)} ({temp(lo[now], units, 1)}–{temp(hi[now], units, 1)})</> : <>t{THIN}={THIN}{span}: P50 {temp(mid[span], units)}</>}
         </span>

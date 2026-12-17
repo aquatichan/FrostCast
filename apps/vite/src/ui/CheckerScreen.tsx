@@ -5,6 +5,7 @@ import type { FeedEntry } from '../advice/client';
 import { APPROVED } from '../advice/approved';
 import { wilson } from '../model/stats';
 import { pct, THIN } from '../fmt';
+import { Art } from './LowPolyIcons';
 
 interface Props {
   feed: FeedEntry[];
@@ -46,7 +47,7 @@ export function CheckerScreen(p: Props) {
 
   return (
     <div className="grid" style={{ gap: 16 }}>
-      <section className="slab strong reveal">
+      <section className="slab t1 reveal">
         <div className="eyebrow">Advice checker</div>
         <h2 className="page-title">Claude picks the advice, never the numbers</h2>
         <p style={{ margin: 0, color: 'var(--ink-2)', maxWidth: '68ch' }}>
@@ -69,7 +70,7 @@ export function CheckerScreen(p: Props) {
       {p.feed.length > 0 && <RuleStats feed={p.feed} />}
 
       <section className="slab reveal">
-        <h2>Validator feed <span className="hint">{p.feed.length} checked · {rejected} rejected · {live.length} from live Claude</span></h2>
+        <h2><Art name="scales" /> <span>Validator feed</span> <span className="hint">{p.feed.length} checked · {rejected} rejected · {live.length} from live Claude</span></h2>
         {p.feed.length === 0 ? <p className="muted">Nothing checked yet. Advice requests and tests appear here.</p> : (
           <div className="list">
             {[...p.feed].reverse().slice(0, 60).map((f, i) => (
@@ -89,7 +90,7 @@ export function CheckerScreen(p: Props) {
       </section>
 
       <section className="slab reveal">
-        <h2>Approved advice list <span className="hint">{APPROVED.length} items, written by us</span></h2>
+        <h2><Art name="book" /> <span>Approved advice list</span> <span className="hint">{APPROVED.length} items, written by us</span></h2>
         <ul className="rules">
           {APPROVED.map((a) => <li key={a.id}><span className="raw">{a.id}</span><span>{a.text}</span></li>)}
         </ul>
@@ -134,8 +135,8 @@ function RuleStats({ feed }: { feed: FeedEntry[] }) {
   };
   const max = Math.max(1, ...rows.map((r) => r[1]));
   return (
-    <section className="slab reveal">
-      <h2>Checker statistics <span className="hint">{feed.length} outputs checked</span></h2>
+    <section className="slab t3 reveal">
+      <h2><Art name="scales" /> <span>Checker statistics</span> <span className="hint">{feed.length} outputs checked</span></h2>
       <div className="kpis" style={{ marginBottom: 16 }}>
         {(['claude', 'red-team', 'self-test'] as const).map((src) => {
           const { n, rej } = bySource(src);

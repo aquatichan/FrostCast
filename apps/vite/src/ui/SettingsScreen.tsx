@@ -6,6 +6,7 @@ import { num, pct, THIN } from '../fmt';
 import type { AppState } from '../store';
 import { Seg, Switch } from './bits';
 import { alertUser, canNotify, canVibrate, enableNotifications } from '../services';
+import { Art } from './LowPolyIcons';
 
 interface Props {
   s: AppState;
@@ -31,7 +32,7 @@ export function SettingsScreen({ s, set, online, swReady }: Props) {
 
   return (
     <div className="grid" style={{ gap: 16 }}>
-      <section className="slab strong reveal">
+      <section className="slab t1 reveal">
         <h2>Settings</h2>
         <div className="control"><span className="lbl">Units</span>
           <Seg label="Units" value={s.units} options={{ us: '°F · mph', metric: '°C · km/h' }} onChange={(units) => set({ units })} />
@@ -54,7 +55,7 @@ export function SettingsScreen({ s, set, online, swReady }: Props) {
       </section>
 
       <section className="slab reveal">
-        <h2>Risk factors <span className="hint">optional · widens the bands</span></h2>
+        <h2><Art name="cross" /> <span>Risk factors</span> <span className="hint">optional · widens the bands</span></h2>
         <p className="muted" style={{ marginTop: 0, fontSize: 14 }}>These lower and spread out blood flow to your hands and feet in the model. Nothing here is required, and it stays on this device.</p>
         <div className="seg">
           {(Object.keys(RISK_FACTORS) as RiskFactor[]).map((rf) => (
@@ -64,14 +65,14 @@ export function SettingsScreen({ s, set, online, swReady }: Props) {
       </section>
 
       <section className="slab reveal">
-        <h2>Personalization</h2>
+        <h2><Art name="people" /> <span>Personalization</span></h2>
         <p style={{ margin: 0 }}>Perfusion multiplier: <b className="mono">{s.perfusionMult.toFixed(2)}</b> <span className="muted">(1.00 = typical; lower = your hands cool faster)</span></p>
         <p className="muted" style={{ fontSize: 14 }}>Each Full hand check outside nudges this number. {s.checks.length} check{s.checks.length === 1 ? '' : 's'} so far.</p>
         <button className="btn ghost small" onClick={() => set({ perfusionMult: 1, checks: [] })}>Reset to typical</button>
       </section>
 
-      <section className="slab reveal">
-        <h2>Validation <span className="hint">model vs published numbers</span></h2>
+      <section className="slab t3 reveal">
+        <h2><Art name="book" /> <span>Validation</span> <span className="hint">model vs published numbers</span></h2>
         {!showValidation ? (
           <button className="btn ghost" onClick={() => setShowValidation(true)}>Run validation checks</button>
         ) : (
@@ -111,8 +112,8 @@ export function SettingsScreen({ s, set, online, swReady }: Props) {
         </p>
       </section>
 
-      <section className="slab reveal">
-        <h2>About</h2>
+      <section className="slab t3 reveal">
+        <h2><Art name="snow" /> <span>About</span></h2>
         <p style={{ marginTop: 0 }}>
           FrostCast forecasts, for each body part, how many minutes until hands get clumsy (finger skin near 15 °C, Heus et al. 1995) and until frostbite risk (skin near freezing; tissue typically freezes at −0.55 °C, Handford et al. 2014).
           A two-node heat model (core tissue and skin) per body part runs a few hundred times with different blood flow, gear fit, wind exposure and wetness, and the app shows the middle 80%.

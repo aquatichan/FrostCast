@@ -7,6 +7,7 @@ import { mins, temp, wind, THIN } from '../fmt';
 import { cachedWeather, upcomingHours, type UnitSystem } from '../services';
 import { Icon } from './bits';
 import { ShiftSection } from './ShiftSection';
+import { Art } from './LowPolyIcons';
 
 interface Props {
   conditions: Conditions;
@@ -26,7 +27,7 @@ const hourLabel = (t: number) => new Date(t).toLocaleTimeString([], { hour: 'num
 export function PlanScreen(p: Props) {
   return (
     <div className="grid">
-      <section className="slab strong reveal">
+      <section className="slab t1 reveal">
         <div className="eyebrow">Plan</div>
         <h2 className="page-title">Pick your window, plan for the group</h2>
         <p style={{ margin: 0, color: 'var(--ink-2)', maxWidth: '62ch' }}>
@@ -54,7 +55,7 @@ function DayPlanSection({ conditions, personal, units, online, onWeather, weathe
   if (!hours) {
     return (
       <section className="slab reveal" style={{ animationDelay: '60ms' }}>
-        <h2>Today, hour by hour</h2>
+        <h2><Art name="calendar" /> <span>Today, hour by hour</span></h2>
         <p className="muted" style={{ marginTop: 0 }}>This needs the hourly forecast for where you are. It's saved on the device, so it keeps working offline afterwards.</p>
         <button className="btn ghost small" onClick={onWeather} disabled={!online}><Icon name="locate" /> Get the hourly forecast</button>
       </section>
@@ -72,7 +73,7 @@ function DayPlanSection({ conditions, personal, units, online, onWeather, weathe
 
   return (
     <section className="slab reveal" style={{ animationDelay: '60ms' }}>
-      <h2>Best time to go out</h2>
+      <h2><Art name="calendar" /> <span>Best time to go out</span></h2>
       {bestH ? (
         <p className="plain-lead">
           Go at <b>{hourLabel(bestH.t)}</b>. A typical person has about <b>{big(bestH)}</b> before their first warning
@@ -128,7 +129,7 @@ function CrewSection({ conditions, personal, units, crew, setCrew }: Props) {
 
   return (
     <section className="slab reveal" style={{ animationDelay: '120ms' }}>
-      <h2>Going as a group <span className="hint">{pending ? 'updating' : 'same weather for everyone'}</span></h2>
+      <h2><Art name="crew" /> <span>Going as a group</span> <span className="hint">{pending ? 'updating' : 'same weather for everyone'}</span></h2>
       <div className="crew-head">
         {plan?.turnaroundMin != null && weakest ? (
           <>

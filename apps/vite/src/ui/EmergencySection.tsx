@@ -1,5 +1,6 @@
 import { phoneCare } from '../model/phone';
 import { Icon } from './bits';
+import { Art } from './LowPolyIcons';
 import { fmtTemp, fmtWind, tempUnit, upcomingHours, windUnit, type UnitSystem, type WeatherReading } from '../services';
 
 export function LocalBar({ weather, live, units, online, onWeather }: {
@@ -7,7 +8,7 @@ export function LocalBar({ weather, live, units, online, onWeather }: {
 }) {
   if (!weather || !live) {
     return (
-      <section className="slab strong reveal span-all local-bar">
+      <section className="slab t2 reveal span-all local-bar">
         <div>
           <h2 className="local-title">Start with the weather where you are</h2>
           <p className="why">FrostCast turns your local temperature and wind into minutes until your fingers, nose and feet are at risk. Your location stays on this device.</p>
@@ -39,8 +40,8 @@ export function LocalBar({ weather, live, units, online, onWeather }: {
 export function PhoneCard({ airC }: { airC: number }) {
   const care = phoneCare(airC);
   return (
-    <section className="slab reveal phone-card">
-      <h2>Your phone <span className="hint">estimated from the air temperature</span></h2>
+    <section className="slab t3 reveal phone-card">
+      <h2><Art name="phone" /> <span>Your phone</span> <span className="hint">estimated from the air temperature</span></h2>
       <p className={`phone-title ${care.risk}`}>{care.title}</p>
       <ul className="tips">{care.tips.map((t) => <li key={t}>{t}</li>)}</ul>
       <p className="why">Phone makers rate phones for about 0 to 35 °C. FrostCast cannot read your phone's temperature from a web page, so this is guidance, not a reading.</p>
@@ -58,8 +59,8 @@ const STEPS: { h: string; t: string }[] = [
 
 export function FirstAid() {
   return (
-    <section className="slab reveal first-aid span-all">
-      <h2><Icon name="shield" /> If frostbite may have started</h2>
+    <section className="slab t3 reveal first-aid">
+      <h2><Art name="cross" /> <span>If frostbite may have started</span></h2>
       <details>
         <summary>Show first-aid steps</summary>
         <ol className="steps">

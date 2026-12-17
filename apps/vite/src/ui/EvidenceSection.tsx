@@ -3,6 +3,7 @@ import { ACGIH_ROWS, ACGIH_WIND_MPH, type AcgihCell } from '../model/shift';
 import { budidhaCheck } from '../model/validation';
 import { useWorkerResult } from '../model/usePlan';
 import { num } from '../fmt';
+import { Art } from './LowPolyIcons';
 
 const asMin = (c: AcgihCell) => (c === 'none' ? 240 : c === 'stop' ? 0 : c.work);
 const cellLabel = (c: AcgihCell) => (c === 'none' ? 'no limit' : c === 'stop' ? 'stop' : `${c.work}`);
@@ -41,8 +42,8 @@ export function EvidenceSection() {
   }, [grid]);
   const b = useMemo(() => budidhaCheck(), []);
   return (
-    <section className="slab reveal span-all">
-      <h2>Evidence <span className="hint">how the model compares with published numbers</span></h2>
+    <section className="slab t3 reveal span-all">
+      <h2><Art name="book" /> <span>Evidence</span> <span className="hint">how the model compares with published numbers</span></h2>
 
       <h3 className="ev-h">1. Against the official work/warm-up table (ACGIH)</h3>
       <p className="plain-sub">
