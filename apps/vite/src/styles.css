@@ -538,3 +538,16 @@ td.num { font-family: var(--mono); white-space: nowrap; }
 @media (max-width: 720px) { .check-list li { grid-template-columns: 1fr; gap: 2px; } }
 .more summary { cursor: pointer; font-size: 13px; color: var(--ink-2); margin-bottom: 8px; }
 .wet-note { margin-top: 12px; font-size: 13px; color: var(--ink-2); }
+.shift-facts { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 8px; }
+.shift-facts li { display: grid; gap: 2px; padding: 10px 12px; border-radius: var(--r-small); background: rgba(255, 255, 255, 0.45); font-size: 14px; }
+.shift-facts b { font-weight: 500; }
+
+.ev-h { font-size: 15px; font-weight: 500; margin: 20px 0 8px; }
+.ev-grid { font-size: 12px; }
+.ev-grid td span { display: block; white-space: nowrap; }
+.ev-grid td span + span { color: var(--ink); font-weight: 500; }
+.ev-grid td:first-child { white-space: nowrap; font-weight: 500; }
+.ev-agree, .ev-key.ev-agree { background: rgba(29, 99, 176, 0.12); }
+.ev-stricter, .ev-key.ev-stricter { background: rgba(224, 83, 58, 0.14); }
+.ev-looser, .ev-key.ev-looser { background: rgba(42, 130, 118, 0.14); }
+.ev-key { display: inline-block; width: 14px; height: 14px; border-radius: 4px; margin-right: 8px; vertical-align: middle; }

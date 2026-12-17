@@ -6,6 +6,7 @@ import type { Personal } from '../model/forecast';
 import { mins, temp, wind, THIN } from '../fmt';
 import { cachedWeather, upcomingHours, type UnitSystem } from '../services';
 import { Icon } from './bits';
+import { ShiftSection } from './ShiftSection';
 
 interface Props {
   conditions: Conditions;
@@ -34,6 +35,7 @@ export function PlanScreen(p: Props) {
         </p>
       </section>
       <DayPlanSection {...p} />
+      <ShiftSection conditions={p.conditions} personal={p.personal} units={p.units} />
       <CrewSection {...p} />
     </div>
   );

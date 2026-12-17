@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { EvidenceSection } from './EvidenceSection';
 import type { Forecast, TimeStats } from '../model/forecast';
 import {
   CLUMSY_C, FREEZE_C, FROSTBITE_C, GEAR_LABELS, PART_SPECS, PARTS, WIND_10M_TO_BODY,
@@ -78,6 +79,8 @@ export function StatsScreen(p: Props) {
         <h2>What would change it most <span className="hint">minutes gained or lost, one change at a time</span></h2>
         <Tornado sens={sens} units={units} />
       </section>
+
+      <EvidenceSection />
 
       <section className="slab reveal span-all">
         <h2>Heat balance at the start <span className="hint">typical person · SI units</span></h2>

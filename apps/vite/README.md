@@ -88,6 +88,38 @@ What this app adds on top: interpolated quantiles with a median confidence inter
 - Hands: the engine was tuned so a bare hand in 10 °C still air goes 29.9 → about 19.5 °C in 10 min (Budidha & Kyriacou 2018). Calibration, not validation.
 - Nose and ears: the engine's held-out NWS check fails. It predicts frostbite risk about 5× sooner than the NWS chart (see `docs/CALIBRATION.md`). `tests/model.test.ts` keeps this as an expected failure so it stays visible. The app errs early for face skin.
 
+## Evidence and the work/warm-up planner
+
+**Feature: "Working outside for 4 hours" (Plan tab).** It simulates the whole shift (work outside, 10 min in a 20 °C room, repeat) on the shared engine for 64 simulated people. It reports:
+
+- the longest work period that keeps the typical worker warning-free, and a stricter one that also covers the 1 in 10 who cool fastest
+- which body part sets the limit, and what gear would help
+- whether a 10-minute break is long enough for the hands to rewarm (model inference)
+- the ACGIH guideline for the same air temperature and wind
+
+Breaks are part of the physics: if hands haven't rewarmed, the next stint starts colder.
+
+**Finding: the model against ACGIH (Stats → Evidence, `tests/shift.test.ts`).** The ACGIH 4-hour work/warm-up schedule (moderate to heavy work) is transcribed from [UMD ESSR's adaptation of the ACGIH 2012 TLVs](https://essr.umd.edu/sites/default/files/2025-01/ACGIHModerateToHeavyWork.pdf). The model was never tuned to it. For a well-dressed worker doing heavy work, judged on frostbite risk for the typical worker:
+
+| | Agrees with ACGIH | Model stricter | Model more lenient |
+|---|---|---|---|
+| Still air (11 rows) | 9 | | |
+| With wind, all parts (44 cells) | 25 | 19 | 0 |
+| With wind, nose left out (44 cells) | 17 | 0 | 27 |
+
+- In still air the model reproduces the coldest rows exactly: 55 vs 55 min at −30 to −34 °F, and 40 vs 40 min at −35 to −39 °F.
+- Every cell where the model is stricter comes from the nose.
+- The NWS wind chill chart, a separate held-out source, shows the same nose and ear over-caution (about 5×, `docs/CALIBRATION.md`).
+- Two independent references therefore point at one fix: the engine's nose cools too fast in wind.
+
+Matching rules: ratio within ×1.5; ACGIH "120 min, 1 break" (normal breaks) matches 120+ min; "stop" matches ≤ 10 min.
+
+**Other anchors.**
+
+- Hand cooling: Budidha & Kyriacou 2018 report 19.5 °C after 10 min; the engine median is 19.9 °C. This point was used for calibration.
+- Clumsy hands at 15 °C finger skin: [Heus, Daanen & Havenith 1995, Applied Ergonomics 26:5–13](https://repository.tno.nl/SingleDoc?docId=8413).
+- Frostbite risk at 2 °C skin and freezing at −0.55 °C: Handford et al. 2014.
+
 ## Bench test (validation plan B)
 
 Hand check → Saved runs → **Export runs (JSON)**. Each run stores every target and tap, so replay mode and offline analysis use the same scoring code. Fit `TAP_MAP.SLOPE` and `TAP_MAP.KNEE_C` in `src/model/estimator.ts` to the measured score drop per °C of finger cooling.

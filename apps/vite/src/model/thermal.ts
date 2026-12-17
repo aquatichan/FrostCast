@@ -125,3 +125,17 @@ export function surfaceBreakdown(part: PartId, c: Conditions, d: Draw): SurfaceB
 export const ENGINE_START_SKIN: Record<PartId, number> = {
   hands: ENGINE_SPECS.hands.startSkinC, feet: ENGINE_SPECS.feet.startSkinC, ears: ENGINE_SPECS.ears.startSkinC, nose: ENGINE_SPECS.nose.startSkinC,
 };
+
+// ---------- Arbitrary schedules (work / warm-up cycles) ----------
+/** A warm room for breaks: 20 °C, still air, dry, resting. */
+export const WARM_ROOM = { airTempC: 20, windMs: 0, wetness: 0, activity: 'rest' as const };
+
+/** Outdoor environment for these conditions (first segment of segments()). */
+export function outdoorEnv(c: Conditions) {
+  return segments({ ...c, wetFromMin: undefined })[0].env;
+}
+
+/** Run the engine on an explicit schedule. Returns the raw engine result. */
+export function simulateSchedule(part: PartId, c: Conditions, d: Draw, segs: EnvironmentSegment[], minutes: number) {
+  return simulateRun(ENGINE_SPECS[part], runParams(part, d), gearLevel(part, c), segs, Math.max(1, Math.ceil(minutes)));
+}

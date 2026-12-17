@@ -70,3 +70,31 @@ export function useCrewPlan(members: CrewMember[], env: Pick<Conditions, 'airC' 
   }, [key]);
   return { plan, pending };
 }
+
+/** One-shot worker job with caching, for the shift planner and the evidence grid. */
+export function useWorkerResult<T>(req: Record<string, unknown> | null): { result: T | null; pending: boolean } {
+  const key = req ? JSON.stringify(req) : '';
+  const [result, setResult] = useState<T | null>(() => (cache.get(key) as T) ?? null);
+  const [pending, setPending] = useState(false);
+  const w = useRef<Worker | null>(null);
+  const latest = useRef(0);
+  useEffect(() => {
+    try { w.current = new Worker(new URL('./planWorker.ts', import.meta.url), { type: 'module' }); } catch { w.current = null; }
+    return () => w.current?.terminate();
+  }, []);
+  useEffect(() => {
+    if (!req) { setResult(null); return; }
+    const hit = cache.get(key) as T | undefined;
+    if (hit) { setResult(hit); setPending(false); return; }
+    const id = ++latest.current;
+    setPending(true); setResult(null);
+    if (!w.current) return;
+    w.current.onmessage = (e: MessageEvent<{ id: number; result: T }>) => {
+      if (e.data.id !== latest.current) return;
+      cache.set(key, e.data.result); setResult(e.data.result); setPending(false);
+    };
+    w.current.postMessage({ ...req, id });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return { result, pending };
+}
