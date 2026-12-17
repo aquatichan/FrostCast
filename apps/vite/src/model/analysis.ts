@@ -44,7 +44,7 @@ export function heatBalance(c: Conditions, personal: Personal): HeatBalance[] {
   });
 }
 
-function typicalTimes(c: Conditions, d: Draw) {
+export function typicalTimes(c: Conditions, d: Draw) {
   const out = {} as Record<PartId, { impair: number; frost: number }>;
   for (const part of PARTS) {
     const s = PART_SPECS[part];

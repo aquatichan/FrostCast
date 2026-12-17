@@ -256,7 +256,7 @@ export default function App() {
             elapsedMin={elapsedMin} outside={!!s.outsideSince} onToggleOutside={toggleOutside} onGotWet={gotWet}
             advice={advice} adviceLoading={adviceLoading} onSpeak={onSpeak} onShare={onShare}
             onWeather={() => loadWeather(false)} weatherNote={weatherNote} weatherLive={s.conditionsFromWeather} online={online} perfusionMult={s.perfusionMult}
-            onOpenPart={(part) => { setFocusPart(part); setTab('stats'); }} pending={pending}
+            onOpenPart={(part) => { setFocusPart(part); setTab('stats'); }} pending={pending} personal={personal}
           />
         )}
         {tab === 'plan' && (

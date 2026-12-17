@@ -10,6 +10,8 @@ import { Icon, Seg, Switch, fmtRange, urgencyOf, useNarrow } from './bits';
 import { LowPolyFigure, tempColor } from './LowPolyFigure';
 import { FirstAid, LocalBar, PhoneCard } from './EmergencySection';
 import { Art, PartArt } from './LowPolyIcons';
+import { TripCard } from './TripCard';
+import type { Personal } from '../model/forecast';
 import { PART_COLOR } from './StatsScreen';
 import { GRID, RefLine, SURFACE, Tip, useHoverX } from './chart';
 
@@ -50,6 +52,7 @@ interface Props {
   perfusionMult: number;
   onOpenPart: (p: PartId) => void;
   pending: boolean;
+  personal: Personal;
 }
 
 export function ForecastScreen(p: Props) {
@@ -59,10 +62,17 @@ export function ForecastScreen(p: Props) {
   const wc = windChillF(toF(c.airC), toMph(c.windMs));
   const frostiness = isFinite(soonest.frost.band.lo) ? Math.max(0.15, Math.min(0.85, 1 - soonest.frost.band.lo / 120)) : 0.12;
   const set = (patch: Partial<Conditions>) => p.setConditions({ ...c, ...patch });
+  const tripBase = useMemo(() => {
+    const limitPart = PARTS.reduce((a, q) => (views[q].frost.lo < views[a].frost.lo ? q : a), 'hands' as PartId);
+    return { frost: views[limitPart].frost.lo, clumsy: views.hands.impair.lo, limitPart };
+  }, [views]);
 
   return (
     <div className="grid forecast-grid">
       <LocalBar weather={cachedWeather()} live={p.weatherLive} units={units} online={p.online} onWeather={p.onWeather} />
+      <TripCard c={c} personal={p.personal} outside={p.outside} elapsedMin={p.elapsedMin} setConditions={p.setConditions} onToggleOutside={p.onToggleOutside}
+        cautious={tripBase}
+        caution={isFinite(soonest.band.lo) && isFinite(soonest.band.mid) && soonest.band.mid > 0 ? Math.max(0.4, Math.min(1, soonest.band.lo / soonest.band.mid)) : 0.7} />
       <section className="slab t1 hero reveal span-all" style={{ ['--frostiness' as string]: frostiness }} aria-live="polite">
         <div className="eyebrow">
           {p.outside ? `Outside for ${fmtClock(p.elapsedMin)}` : 'If you head out now'} · {temp(c.airC, units, 0)}, wind {fmtWind(c.windMs, units)}{THIN}{windUnit(units)}
@@ -98,9 +108,6 @@ export function ForecastScreen(p: Props) {
         </div>
         </details>
         <div className="hero-actions">
-          <button className={`btn ${p.outside ? 'ghost' : 'primary'}`} onClick={p.onToggleOutside}>
-            <Icon name="door" /> {p.outside ? "I'm back inside" : "I'm heading out"}
-          </button>
           {p.outside && !p.conditions.wet && (
             <button className="btn ghost" onClick={p.onGotWet}><Icon name="drop" /> I just got wet</button>
           )}
