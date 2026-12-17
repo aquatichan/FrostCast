@@ -1,10 +1,41 @@
 import { phoneCare } from '../model/phone';
 import { Icon } from './bits';
 import { Art } from './LowPolyIcons';
-import { fmtTemp, fmtWind, tempUnit, upcomingHours, windUnit, type UnitSystem, type WeatherReading } from '../services';
+import { useState } from 'react';
+import { searchPlaces, type Place, fmtTemp, fmtWind, tempUnit, upcomingHours, windUnit, type UnitSystem, type WeatherReading } from '../services';
 
-export function LocalBar({ weather, live, units, online, onWeather }: {
-  weather: WeatherReading | null; live: boolean; units: UnitSystem; online: boolean; onWeather: () => void;
+function PlaceSearch({ online, onPick }: { online: boolean; onPick: (p: Place) => void }) {
+  const [q, setQ] = useState('');
+  const [res, setRes] = useState<Place[] | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const go = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (q.trim().length < 2) return;
+    if (!online) { setMsg('Place search needs a connection.'); return; }
+    setMsg('Searching…'); setRes(null);
+    try {
+      const r = await searchPlaces(q);
+      setRes(r); setMsg(r.length ? null : 'No places found. Try a city name.');
+    } catch { setMsg("Couldn't search places right now."); }
+  };
+  return (
+    <div className="place-search">
+      <form onSubmit={go} role="search">
+        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Any city, e.g. Fairbanks" aria-label="Search for a place" />
+        <button className="btn ghost small" type="submit">Search</button>
+      </form>
+      {msg && <p className="why">{msg}</p>}
+      {res && res.length > 0 && (
+        <ul className="place-list">
+          {res.map((p) => <li key={`${p.lat},${p.lon}`}><button onClick={() => { onPick(p); setRes(null); setQ(''); }}>{p.name}</button></li>)}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+export function LocalBar({ weather, live, units, online, onWeather, onPickPlace }: {
+  weather: WeatherReading | null; live: boolean; units: UnitSystem; online: boolean; onWeather: () => void; onPickPlace: (p: Place) => void;
 }) {
   if (!weather || !live) {
     return (
@@ -14,6 +45,7 @@ export function LocalBar({ weather, live, units, online, onWeather }: {
           <p className="why">FrostCast turns your local temperature and wind into minutes until your fingers, nose and feet are at risk. Your location stays on this device.</p>
         </div>
         <button className="btn primary" onClick={onWeather}><Icon name="locate" /> Use my local weather</button>
+        <PlaceSearch online={online} onPick={onPickPlace} />
       </section>
     );
   }
@@ -26,13 +58,14 @@ export function LocalBar({ weather, live, units, online, onWeather }: {
     <section className="slab reveal span-all local-bar">
       <div className="local-now">
         <span className="local-temp">{fmtTemp(weather.airC, units)}{tempUnit(units)}</span>
-        <span className="local-meta">where you are now · wind {fmtWind(weather.windMs, units)} {windUnit(units)}
+        <span className="local-meta">{weather.place ? `in ${weather.place.split(',')[0]}` : 'where you are'} now · wind {fmtWind(weather.windMs, units)} {windUnit(units)}
           {coldest && <> · coldest in the next 12 h: {fmtTemp(coldest.airC, units)}{tempUnit(units)} at {hour(coldest.t)}</>}</span>
       </div>
       <div className="local-actions">
         <span className="why">{online ? `updated ${age}` : `saved ${age} (offline)`}</span>
-        <button className="btn ghost small" onClick={onWeather}><Icon name="locate" /> Refresh</button>
+        <button className="btn ghost small" onClick={onWeather}><Icon name="locate" /> My location</button>
       </div>
+      <PlaceSearch online={online} onPick={onPickPlace} />
     </section>
   );
 }

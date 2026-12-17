@@ -124,12 +124,13 @@ export default function App() {
   }, [views, s.outsideSince, s.voice, s.vibrate, s.notify]);
 
   // ---------- Weather ----------
-  const loadWeather = useCallback(async (quiet = false) => {
+  const loadWeather = useCallback(async (quiet = false, at?: { lat: number; lon: number; name: string }) => {
     try {
-      const pos = await getPosition();
-      const w = await fetchWeather(pos.coords.latitude, pos.coords.longitude);
+      let w;
+      if (at) w = await fetchWeather(at.lat, at.lon, at.name);
+      else { const g = await getPosition(); w = await fetchWeather(g.coords.latitude, g.coords.longitude); }
       setS((prev) => ({ ...prev, conditionsFromWeather: true, conditions: { ...prev.conditions, airC: w.airC, windMs: w.windMs, wet: prev.conditions.wet || w.precipitating } }));
-      if (!quiet) setToast('Weather updated');
+      if (!quiet) setToast(at ? `Weather for ${at.name.split(',')[0]}` : 'Weather updated');
     } catch (e) {
       const c = cachedWeather();
       if (c) {
@@ -258,7 +259,7 @@ export default function App() {
             fc={fc} views={views} conditions={s.conditions} setConditions={setConditions} units={s.units}
             elapsedMin={elapsedMin} outside={!!s.outsideSince} onToggleOutside={toggleOutside} onGotWet={gotWet}
             advice={advice} adviceLoading={adviceLoading} onSpeak={onSpeak} onShare={onShare}
-            onWeather={() => loadWeather(false)} weatherNote={weatherNote} weatherLive={s.conditionsFromWeather} online={online} perfusionMult={s.perfusionMult}
+            onWeather={() => loadWeather(false)} onPickPlace={(pl) => loadWeather(false, pl)} weatherNote={weatherNote} weatherLive={s.conditionsFromWeather} online={online} perfusionMult={s.perfusionMult}
             onOpenPart={(part) => { setFocusPart(part); setTab('stats'); }} pending={pending} personal={personal}
           />
         )}

@@ -31,7 +31,7 @@ export function getPosition(timeoutMs = 8000): Promise<GeolocationPosition> {
 }
 
 /** Open-Meteo: free, no key. Wind requested in m/s at 10 m, which is what our model expects. */
-export async function fetchWeather(lat: number, lon: number): Promise<WeatherReading> {
+export async function fetchWeather(lat: number, lon: number, place?: string): Promise<WeatherReading> {
   const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(3)}` +
     '&current=temperature_2m,wind_speed_10m,precipitation&wind_speed_unit=ms' +
     '&hourly=temperature_2m,wind_speed_10m,precipitation&forecast_days=2&timezone=auto';
@@ -45,7 +45,7 @@ export async function fetchWeather(lat: number, lon: number): Promise<WeatherRea
     airC: j.current.temperature_2m,
     windMs: j.current.wind_speed_10m,
     precipitating: (j.current.precipitation ?? 0) > 0,
-    lat, lon, fetchedAt: Date.now(),
+    lat, lon, fetchedAt: Date.now(), place,
   };
   if (j.hourly?.time) {
     // Times come in the location's local time; utc_offset_seconds turns them into absolute instants.
@@ -57,6 +57,20 @@ export async function fetchWeather(lat: number, lon: number): Promise<WeatherRea
   }
   localStorage.setItem(WEATHER_KEY, JSON.stringify(w));
   return w;
+}
+
+export interface Place { name: string; lat: number; lon: number }
+
+/** Open-Meteo geocoding: free, no key. Returns up to 5 matching places. */
+export async function searchPlaces(q: string): Promise<Place[]> {
+  const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q.trim())}&count=5&language=en&format=json`;
+  const res = await fetch(url, { signal: AbortSignal.timeout(6000) });
+  if (!res.ok) throw new Error(`place search returned ${res.status}`);
+  const j = (await res.json()) as { results?: { name: string; latitude: number; longitude: number; admin1?: string; country?: string }[] };
+  return (j.results ?? []).map((r) => ({
+    name: [r.name, r.admin1, r.country].filter((x, i, a) => x && a.indexOf(x) === i).join(', '),
+    lat: r.latitude, lon: r.longitude,
+  }));
 }
 
 // ---------- Units ----------

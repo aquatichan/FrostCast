@@ -5,7 +5,7 @@ import { mins, num, pct, temp, THIN } from '../fmt';
 import { minuteTicks } from './StatsScreen';
 import { GEAR_LABELS, PART_SPECS, PARTS, type Conditions, type PartId } from '../model/params';
 import type { AdviceResult } from '../advice/client';
-import { cachedWeather, fmtTemp, fmtWind, fromF, fromMph, tempUnit, toF, toMph, windUnit, type UnitSystem } from '../services';
+import { cachedWeather, type Place, fmtTemp, fmtWind, fromF, fromMph, tempUnit, toF, toMph, windUnit, type UnitSystem } from '../services';
 import { Icon, Seg, Switch, fmtRange, urgencyOf, useNarrow } from './bits';
 import { LowPolyFigure, tempColor } from './LowPolyFigure';
 import { FirstAid, LocalBar, PhoneCard } from './EmergencySection';
@@ -46,6 +46,7 @@ interface Props {
   onSpeak: () => void;
   onShare: () => void;
   onWeather: () => void;
+  onPickPlace: (p: Place) => void;
   weatherNote: string;
   weatherLive: boolean;
   online: boolean;
@@ -69,7 +70,7 @@ export function ForecastScreen(p: Props) {
 
   return (
     <div className="grid forecast-grid">
-      <LocalBar weather={cachedWeather()} live={p.weatherLive} units={units} online={p.online} onWeather={p.onWeather} />
+      <LocalBar weather={cachedWeather()} live={p.weatherLive} units={units} online={p.online} onWeather={p.onWeather} onPickPlace={p.onPickPlace} />
       <TripCard c={c} personal={p.personal} outside={p.outside} elapsedMin={p.elapsedMin} setConditions={p.setConditions} onToggleOutside={p.onToggleOutside}
         cautious={tripBase}
         caution={isFinite(soonest.band.lo) && isFinite(soonest.band.mid) && soonest.band.mid > 0 ? Math.max(0.4, Math.min(1, soonest.band.lo / soonest.band.mid)) : 0.7} />
