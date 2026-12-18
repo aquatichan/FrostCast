@@ -661,6 +661,17 @@ figcaption .lp-art { vertical-align: middle; margin-right: 4px; }
 .fix-gain { font: 500 13px/1 var(--mono); color: var(--ink-3); white-space: nowrap; }
 .fix.covers .fix-gain { color: var(--ok-ink); }
 .trip-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
+.gear-list { max-width: 720px; border-block: 1px solid var(--line); margin-bottom: 20px; }
+.gear-list summary { display: flex; align-items: center; gap: 8px; min-height: 52px; list-style: none; cursor: pointer; font-weight: 500; }
+.gear-list summary::-webkit-details-marker { display: none; }
+.gear-list summary .trip-sub { margin-left: auto; font-weight: 400; }
+.gear-list summary::after { content: '+'; font-size: 20px; color: var(--glacier); }
+.gear-list[open] summary::after { content: '−'; }
+.gear-items { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr)); gap: 6px; }
+.gear-items label { display: flex; align-items: center; gap: 10px; padding: 6px 10px; min-height: 44px; background: var(--tile); border-radius: var(--r-small); cursor: pointer; }
+.gear-items input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--glacier); }
+.gear-items label:has(:checked) { background: var(--glacier-soft); }
+.gear-footer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin: 12px 0; }
 .friend-copy { flex-basis: 100%; max-width: 48ch; font-size: 14px; }
 .friend-copy textarea { display: block; width: 100%; margin-top: 6px; padding: 8px; font: inherit; color: inherit; border: 1px solid var(--line); border-radius: var(--r-small); }
 .trip-count { display: flex; align-items: baseline; gap: 12px; margin-bottom: 8px; }

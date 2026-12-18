@@ -4,6 +4,7 @@ import { PART_SPECS, type Conditions } from '../model/params';
 import { tripCheck, type TripBase } from '../model/trip';
 import { shareForecast } from '../services';
 import { tripReturn } from './tripShare';
+import { GearChecklist } from './GearChecklist';
 import { Icon, useNarrow } from './bits';
 import { Art, VerdictGem } from './LowPolyIcons';
 
@@ -89,6 +90,7 @@ export function TripCard(p: Props) {
         </div>
       )}
 
+      <GearChecklist conditions={p.c} />
       <div className="trip-actions">
         <button className="btn primary" onClick={p.onToggleOutside}>
           <Icon name="door" /> Start my {plan < 60 ? `${plan}-minute` : `${plan / 60}-hour`} trip
