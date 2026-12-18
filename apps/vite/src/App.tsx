@@ -64,9 +64,11 @@ export default function App() {
   useEffect(() => { navigator.serviceWorker?.ready.then(() => setSwReady(true)); }, []);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 3200); return () => clearTimeout(t); }, [toast]);
   useEffect(() => {
-    if (!s.outsideSince) return;
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
+    // Keep the proposed return time current before departure and on resume.
+    const tick = () => setNow(Date.now());
+    const t = setInterval(tick, s.outsideSince ? 1000 : 30_000);
+    document.addEventListener('visibilitychange', tick);
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', tick); };
   }, [s.outsideSince]);
 
   const elapsedMin = s.outsideSince ? Math.max(0, (now - s.outsideSince) / 60000) : 0;
@@ -258,10 +260,10 @@ export default function App() {
         {tab === 'forecast' && (
           <ForecastScreen
             fc={fc} views={views} conditions={s.conditions} setConditions={setConditions} units={s.units}
-            elapsedMin={elapsedMin} outside={!!s.outsideSince} onToggleOutside={toggleOutside} onGotWet={gotWet}
+            now={now} elapsedMin={elapsedMin} outside={!!s.outsideSince} onToggleOutside={toggleOutside} onGotWet={gotWet}
             advice={advice} adviceLoading={adviceLoading} onSpeak={onSpeak} onShare={onShare}
             onWeather={() => loadWeather(false)} onPickPlace={(pl) => loadWeather(false, pl)} weatherNote={weatherNote} weatherLive={s.conditionsFromWeather} online={online} perfusionMult={s.perfusionMult}
-            onOpenPart={(part) => { setFocusPart(part); setTab('stats'); }} pending={pending} personal={personal}
+            onOpenPart={(part) => { setFocusPart(part); setTab('stats'); }} pending={pending || conditions !== s.conditions} personal={personal}
           />
         )}
         {tab === 'plan' && (

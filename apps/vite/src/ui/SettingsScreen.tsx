@@ -60,7 +60,7 @@ export function SettingsScreen({ s, set, online, swReady }: Props) {
         </div>
         <div className="control"><Switch label="AI advice (Claude)" desc="Off = on-device advice only. Warnings never depend on it." checked={s.useClaude} onChange={(useClaude) => set({ useClaude })} /></div>
         <p className={`ai-status ai-${aiStatus ?? 'checking'}`}>{aiStatus ? ADVICE_STATUS_TEXT[aiStatus] : 'Checking the advice service…'}</p>
-        <div className="control"><Switch label="Add my location when sharing" checked={s.shareLocation} onChange={(shareLocation) => set({ shareLocation })} /></div>
+        <div className="control"><Switch label="Add my location to forecast images" desc="Bring a friend shares only your trip details." checked={s.shareLocation} onChange={(shareLocation) => set({ shareLocation })} /></div>
       </section>
 
       <section className="slab reveal">

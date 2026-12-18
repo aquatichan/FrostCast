@@ -37,6 +37,7 @@ interface Props {
   conditions: Conditions;
   setConditions: (c: Conditions) => void;
   units: UnitSystem;
+  now: number;
   elapsedMin: number;
   outside: boolean;
   onToggleOutside: () => void;
@@ -73,7 +74,7 @@ export function ForecastScreen(p: Props) {
     <div className="grid forecast-grid">
       <LocalBar weather={cachedWeather()} live={p.weatherLive} units={units} online={p.online} onWeather={p.onWeather} onPickPlace={p.onPickPlace} />
       <TripCard c={c} personal={p.personal} outside={p.outside} elapsedMin={p.elapsedMin} setConditions={p.setConditions} onToggleOutside={p.onToggleOutside}
-        cautious={tripBase}
+        cautious={tripBase} now={p.now} pending={p.pending}
         caution={isFinite(soonest.band.lo) && isFinite(soonest.band.mid) && soonest.band.mid > 0 ? Math.max(0.4, Math.min(1, soonest.band.lo / soonest.band.mid)) : 0.7} />
       <section className="slab t1 hero reveal span-all" style={{ ['--frostiness' as string]: frostiness }} aria-live="polite">
         <div className="eyebrow">

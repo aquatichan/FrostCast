@@ -174,6 +174,7 @@ export async function shareForecast(text: string, includeLocation: boolean): Pro
     try { await navigator.share({ title: 'My FrostCast forecast', text: body }); return 'shared'; }
     catch (e) { if ((e as Error).name === 'AbortError') return 'cancelled'; }
   }
-  await navigator.clipboard?.writeText(body);
+  if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
+  await navigator.clipboard.writeText(body);
   return 'copied';
 }

@@ -1,20 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Personal } from '../model/forecast';
 import { PART_SPECS, type Conditions } from '../model/params';
-import { tripCheck, type TripBase, type TripLevel } from '../model/trip';
+import { tripCheck, type TripBase } from '../model/trip';
+import { shareForecast } from '../services';
+import { tripReturn } from './tripShare';
 import { Icon, useNarrow } from './bits';
 import { Art, VerdictGem } from './LowPolyIcons';
 
 const PLANS = [10, 20, 30, 45, 60, 90, 120];
 const KEY = 'frostcast.planMin';
 const fmt = (m: number) => (!isFinite(m) || m >= 150 ? 'more than 2 hours' : m >= 90 ? `${Math.round(m / 15) * 15} min` : `${Math.max(1, Math.round(m))} min`);
-const clock = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-
-const VERDICT: Record<TripLevel, { tag: string; cls: string }> = {
-  go: { tag: 'Good to go', cls: 'go' },
-  careful: { tag: 'Go, with one change', cls: 'careful' },
-  stop: { tag: 'Change before you go', cls: 'stop' },
-};
 
 interface Props {
   c: Conditions;
@@ -22,6 +17,8 @@ interface Props {
   caution: number;
   cautious: TripBase;
   outside: boolean;
+  now: number;
+  pending: boolean;
   elapsedMin: number;
   setConditions: (c: Conditions) => void;
   onToggleOutside: () => void;
@@ -30,31 +27,31 @@ interface Props {
 export function TripCard(p: Props) {
   const [plan, setPlan] = useState<number>(() => Number(localStorage.getItem(KEY)) || 30);
   useEffect(() => { localStorage.setItem(KEY, String(plan)); }, [plan]);
-  const r = useMemo(() => tripCheck(p.c, p.personal, plan, p.caution, p.cautious), [p.c, p.personal, plan, p.caution, p.cautious]);
-  const v = VERDICT[r.level];
+  const remainingPlan = Math.max(0, plan - p.elapsedMin);
+  const r = useMemo(() => tripCheck(p.c, p.personal, remainingPlan, p.caution, p.cautious), [p.c, p.personal, remainingPlan, p.caution, p.cautious]);
   const mobile = useNarrow();
   const part = PART_SPECS[r.limitPart].label.toLowerCase();
-  const safeMin = r.level === 'stop' ? r.frostMin : Math.min(r.frostMin, r.clumsyMin);
+  const { limit: safeMin, left, clock, verdict, message } = tripReturn(r, plan, p.elapsedMin, p.now, p.outside);
+  const share = <FriendShare message={message} pending={p.pending} />;
 
   if (p.outside) {
-    const left = Math.min(plan - p.elapsedMin, safeMin); // safeMin already counts from now
-    const backBy = Date.now() + Math.max(0, left) * 60_000;
     return (
       <section className={`slab t1 reveal span-all trip trip-${left <= 5 ? 'stop' : left <= 15 ? 'careful' : 'go'}`}>
         <h2><Art name="clock" /> <span>On your trip</span></h2>
         <div className="trip-count">
           {left > 0 ? <><b>{Math.ceil(left)}</b><span>min until you should head in</span></> : <><b>Now</b><span>head inside and warm up</span></>}
         </div>
-        <p className="trip-line" style={{ marginBottom: 20 }}>{left > 0 ? `Be inside by ${clock(backBy)}. ` : ''}FrostCast will warn you at 10 and 5 minutes{r.level !== 'go' ? `; your ${r.level === 'stop' ? part : 'hands'} set the limit` : ''}.</p>
+        {left > 0 && <p className="trip-line" style={{ marginBottom: 20 }}>Be inside by {clock}.{r.level !== 'go' && ` Your ${r.level === 'stop' ? part : 'hands'} set the limit.`}</p>}
         <div className="trip-actions">
           <button className="btn primary" onClick={p.onToggleOutside}><Icon name="door" /> I'm back inside</button>
+          {share}
         </div>
       </section>
     );
   }
 
   return (
-    <section className={`slab t1 reveal span-all trip trip-${v.cls}`}>
+    <section className={`slab t1 reveal span-all trip trip-${r.level}`}>
       <h2><Art name="clock" /> <span>Before you go</span></h2>
       <div className="trip-ask">
         <span>How long will you be outside?</span>
@@ -68,7 +65,7 @@ export function TripCard(p: Props) {
       </div>
 
       <div className="trip-verdict">
-        <div className="trip-head"><VerdictGem level={r.level} /><span className={`trip-tag ${v.cls}`}>{v.tag}</span></div>
+        <div className="trip-head"><VerdictGem level={r.level} /><span className={`trip-tag ${r.level}`}>{verdict}</span></div>
         <p className="trip-line">
           {r.level === 'go' && <>Dressed like this, most people stay safe for {fmt(safeMin).startsWith('more') ? '' : 'about '}{fmt(safeMin)}. That covers your {plan} minutes.</>}
           {r.level === 'careful' && <>No frostbite risk in {plan} minutes, but your hands get clumsy after about {fmt(r.clumsyMin)}. Fine for walking, hard for keys, zips or first aid.</>}
@@ -96,8 +93,30 @@ export function TripCard(p: Props) {
         <button className="btn primary" onClick={p.onToggleOutside}>
           <Icon name="door" /> Start my {plan < 60 ? `${plan}-minute` : `${plan / 60}-hour`} trip
         </button>
-        <span className="trip-sub">Be back by {clock(Date.now() + Math.min(plan, safeMin) * 60_000)}. You'll get warnings at 10 and 5 minutes.</span>
+        {share}
+        <span className="trip-sub">Be back by {clock}. You'll get warnings at 10 and 5 minutes.</span>
       </div>
     </section>
+  );
+}
+
+function FriendShare({ message, pending }: { message: string; pending: boolean }) {
+  const [result, setResult] = useState<'copied' | 'manual' | null>(null);
+  useEffect(() => { setResult(null); }, [message]);
+  const send = async () => {
+    setResult(null);
+    try {
+      // No location prompt or personal data in a check-in.
+      if (await shareForecast(message, false) === 'copied') setResult('copied');
+    } catch { setResult('manual'); }
+  };
+  return (
+    <>
+      <button className="btn ghost" onClick={send} disabled={pending}><Icon name="share" /> Bring a friend</button>
+      {result === 'copied' && <span className="trip-sub" role="status">Copied. Paste it into a message to your friend.</span>}
+      {result === 'manual' && <label className="friend-copy">Copy this message for your friend
+        <textarea readOnly value={message} rows={4} onFocus={(e) => e.target.select()} />
+      </label>}
+    </>
   );
 }
