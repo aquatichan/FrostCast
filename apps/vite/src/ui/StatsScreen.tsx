@@ -18,6 +18,8 @@ import { Art, PartArt } from './LowPolyIcons';
 
 export const PART_COLOR: Record<PartId, string> = { hands: '#257de0', feet: '#e76624', ears: '#00b894', nose: '#e8ac00' };
 
+export type StatsTarget = PartId | 'times' | 'evidence';
+
 interface Props {
   fc: Forecast;
   conditions: Conditions;
@@ -25,7 +27,7 @@ interface Props {
   units: UnitSystem;
   elapsedMin: number;
   outside: boolean;
-  focusPart: PartId | null;
+  statsTarget: StatsTarget | null;
   pending: boolean;
 }
 
@@ -36,8 +38,8 @@ export function StatsScreen(p: Props) {
   const sens = useMemo(() => sensitivity(c, p.personal), [c, p.personal]);
 
   useEffect(() => {
-    if (p.focusPart) document.getElementById(`stats-${p.focusPart}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  }, [p.focusPart]);
+    if (p.statsTarget) document.getElementById(`stats-${p.statsTarget}`)?.scrollIntoView({ block: 'start' });
+  }, [p.statsTarget]);
 
   return (
     <div className="grid stats-grid">
@@ -68,17 +70,17 @@ export function StatsScreen(p: Props) {
       <section className="slab reveal span-all">
         <h2><Art name="thermometer" /> <span>How cold each part gets</span> <span className="hint">typical person · hover for numbers</span></h2>
         <div className="multiples">
-          {PARTS.map((part) => <SkinPanel key={part} part={part} fc={fc} units={units} elapsedMin={p.outside ? p.elapsedMin : null} focus={p.focusPart === part} />)}
+          {PARTS.map((part) => <SkinPanel key={part} part={part} fc={fc} units={units} elapsedMin={p.outside ? p.elapsedMin : null} focus={p.statsTarget === part} />)}
         </div>
       </section>
 
       <EvidenceSection />
 
-      <details className="internals span-all">
-        <summary>Model internals: the full tables behind every number</summary>
+      <details className="internals span-all" open={p.statsTarget === 'times'}>
+        <summary>Detailed times and model inputs</summary>
         <div className="grid">
-      <section className="slab reveal span-all">
-        <h2>Minutes to each threshold <span className="hint">from stepping outside · quantiles across n{THIN}={THIN}{fc.runs}</span></h2>
+      <section id="stats-times" className="slab reveal span-all">
+        <h2><Art name="clock" /> Minutes to each threshold <span className="hint">from stepping outside · quantiles across n{THIN}={THIN}{fc.runs}</span></h2>
         <QuantileTable fc={fc} elapsedMin={p.outside ? p.elapsedMin : null} />
         <p className="footnote">
           P50 95% CI is the distribution-free order-statistic interval: Monte Carlo sampling error only. It does not include model error, which is larger.
@@ -87,7 +89,7 @@ export function StatsScreen(p: Props) {
       </section>
 
       <section className="slab reveal span-all">
-        <h2>Heat balance at the start <span className="hint">typical person · SI units</span></h2>
+        <h2><Art name="thermometer" /> Heat balance at the start <span className="hint">typical person · SI units</span></h2>
         <div className="table-wrap">
           <table>
             <thead>
@@ -122,7 +124,7 @@ export function StatsScreen(p: Props) {
       </section>
 
       <section className="slab reveal">
-        <h2>Random inputs <span className="hint">per simulated person</span></h2>
+        <h2><Art name="people" /> Random inputs <span className="hint">per simulated person</span></h2>
         <div className="table-wrap">
           <table>
             <thead><tr><th>Input</th><th>P10</th><th>P50</th><th>P90</th><th>Distribution</th></tr></thead>
@@ -140,7 +142,7 @@ export function StatsScreen(p: Props) {
       </section>
 
       <section className="slab reveal">
-        <h2>Thresholds and constants</h2>
+        <h2><Art name="scales" /> Thresholds and constants</h2>
         <div className="table-wrap">
           <table>
             <tbody>
@@ -177,7 +179,7 @@ function QuantileTable({ fc, elapsedMin }: { fc: Forecast; elapsedMin: number | 
   const row = (part: PartId, kind: 'impair' | 'frost', t: TimeStats) => (
     <tr key={part + kind} id={kind === 'impair' ? `q-${part}` : undefined}>
       {kind === 'impair' && <td rowSpan={2}><Dot part={part} /><b>{PART_SPECS[part].label}</b></td>}
-      <td className={kind === 'frost' ? 'frost-txt' : 'impair-txt'}>{kind === 'impair' ? `${PART_SPECS[part].impairLabel} (${num(PART_SPECS[part].impairC, 0)}${THIN}°C)` : `frostbite risk (${num(FROSTBITE_C, 2)}${THIN}°C)`}</td>
+      <td className={kind === 'frost' ? 'frost-txt' : 'impair-txt'}>{kind === 'impair' ? PART_SPECS[part].impairLabel : 'frostbite risk'}</td>
       <td className="num">{mins(t.p10)}</td>
       <td className="num">{mins(t.p25)}</td>
       <td className="num"><b>{mins(t.p50)}</b></td>
@@ -193,7 +195,7 @@ function QuantileTable({ fc, elapsedMin }: { fc: Forecast; elapsedMin: number | 
       <table className="qtable">
         <thead>
           <tr>
-            <th>Part</th><th>Threshold (skin)</th><th>P10</th><th>P25</th><th>P50</th><th>P50 95% CI</th><th>P75</th><th>P90</th><th>Reached</th>
+            <th>Part</th><th>Warning</th><th>P10</th><th>P25</th><th>P50</th><th>P50 95% CI</th><th>P75</th><th>P90</th><th>Reached</th>
             {elapsedMin != null && <th>P50 from now</th>}
           </tr>
         </thead>
@@ -291,8 +293,8 @@ function SkinPanel({ part, fc, units, elapsedMin, focus }: { part: PartId; fc: F
           {ticks.map((t) => <g key={t}><line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke={GRID} /><text x={L - 5} y={y(t) + 4} textAnchor="end">{deg(t)}</text></g>)}
           {minuteTicks(span).map((m) => <text key={m} x={x(m)} y={H - 6} textAnchor="middle">{m}{m === span ? `${THIN}min` : ''}</text>)}
         </g>
-        <RefLine x1={L} x2={W - R} y={y(imp)} label={`numb below ${deg(imp)}`} />
-        <RefLine x1={L} x2={W - R} y={y(FROSTBITE_C)} label={`freezes below ${deg(FROSTBITE_C)}`} below={close} />
+        <RefLine x1={L} x2={W - R} y={y(imp)} label={`${part === 'hands' ? 'clumsy' : 'numb'} below ${deg(imp)}`} />
+        <RefLine x1={L} x2={W - R} y={y(FROSTBITE_C)} label={`risk below ${deg(FROSTBITE_C)}`} below={close} />
         <path d={`M${pts(mid).join('L')}`} fill="none" stroke={PART_COLOR[part]} strokeWidth={2} strokeLinejoin="round" />
         {now != null && <circle cx={x(now)} cy={y(mid[now])} r={4.5} fill="var(--ink)" stroke={SURFACE} strokeWidth={2} />}
         {hm != null && (

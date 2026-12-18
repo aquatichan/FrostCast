@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
 import { ACGIH_ROWS, ACGIH_WIND_MPH, type AcgihCell } from '../model/shift';
-import { budidhaCheck } from '../model/validation';
+import { summarize, validationRows } from '../model/validation';
 import { useWorkerResult } from '../model/usePlan';
-import { num } from '../fmt';
+import { num, pct, THIN } from '../fmt';
+import { wilson } from '../model/stats';
 import { Art } from './LowPolyIcons';
 
 const asMin = (c: AcgihCell) => (c === 'none' ? 240 : c === 'stop' ? 0 : c.work);
@@ -21,7 +22,6 @@ function verdict(acgih: number, model: number): Verdict {
   const r = model / acgih;
   return r >= 0.67 && r <= 1.5 ? 'agree' : r < 1 ? 'stricter' : 'looser';
 }
-const T = ' ';
 
 export function EvidenceSection() {
   const [run, setRun] = useState(false);
@@ -40,9 +40,8 @@ export function EvidenceSection() {
     }));
     return { still, windy };
   }, [grid]);
-  const b = useMemo(() => budidhaCheck(), []);
   return (
-    <section className="slab t3 reveal span-all">
+    <section id="stats-evidence" className="slab t3 reveal span-all">
       <h2><Art name="book" /> <span>Evidence</span> <span className="hint">how the model compares with published numbers</span></h2>
 
       <h3 className="ev-h">1. Against the official work/warm-up table (ACGIH)</h3>
@@ -87,21 +86,53 @@ export function EvidenceSection() {
             <span><i className="ev-key ev-looser" />model more lenient</span>
           </div>
           <p className="plain-sub" style={{ marginTop: 12 }}>
-            <b>What this shows.</b> In still air the model lands on ACGIH's numbers in most rows, including 55 vs 55{T}min at −30 to −34{T}°F and 40 vs 40 at −35 to −39{T}°F, without being fitted to the table.
-            With wind it is stricter in many cells, and every one of those comes from the nose: leave the nose out and the model is never stricter than ACGIH.
-            The National Weather Service wind chill chart, a separate source, points the same way: the engine warns about a bare nose or ears about 5× sooner than the chart (docs/CALIBRATION.md).
-            Two independent references agree that the engine's nose cools too fast in wind, so that is the next thing to recalibrate. Until then the app errs early for the face.
+            Switch between all parts and the same comparison without the nose to see how much face cooling changes the schedule.
           </p>
         </>
       )}
 
-      <h3 className="ev-h">2. Other anchors</h3>
-      <ul className="shift-facts">
-        <li><b>Hand cooling (used to tune the hands)</b><span>Bare hand, 10{T}°C still air, 10{T}min: published 19.5{T}°C (Budidha &amp; Kyriacou 2018, n{T}={T}15). Model median {num(b.typical, 1)}{T}°C, 80% of people {num(b.lo, 1)}–{num(b.hi, 1)}{T}°C. Calibration, not validation.</span></li>
-        <li><b>Clumsy hands at 15{T}°C finger skin</b><span>Heus, Daanen &amp; Havenith 1995, “Physiological criteria for functioning of hands in the cold: a review”, Applied Ergonomics 26:5–13. Above 15{T}°C there is little loss of hand performance.</span></li>
-        <li><b>Frostbite risk at 2{T}°C skin, freezing at −0.55{T}°C</b><span>Handford et al. 2014: the highest skin temperature with reported injury, and the usual tissue freezing point. The app warns at 2{T}°C, the cautious end.</span></li>
-        <li><b>NWS wind chill chart (held out)</b><span>Face-skin frostbite times. The engine is about 5× more cautious for bare nose and ears. Kept visible as a known gap, not tuned away.</span></li>
-      </ul>
+      <h3 className="ev-h">2. Hand cooling and the NWS wind chill chart</h3>
+      <p className="plain-sub">
+        We tuned the hand model using the published hand temperature. The nose and ears still reach
+        the model’s warning point much earlier than the chart’s freezing times. We consulted the chart during
+        development, so this comparison is not an independent validation.
+      </p>
+      <CalibrationChecks />
     </section>
+  );
+}
+
+function CalibrationChecks() {
+  const [showValidation, setShowValidation] = useState(false);
+  const rows = useMemo(() => showValidation ? validationRows() : [], [showValidation]);
+  if (!showValidation) return <button className="btn ghost small" onClick={() => setShowValidation(true)}>Run hand and face checks</button>;
+  const sm = summarize(rows);
+  const [lo, hi] = wilson(sm.covered, sm.n);
+  return (
+    <>
+      <div className="table-wrap">
+        <table>
+          <thead><tr><th>Condition</th><th>Part</th><th>Published</th><th>FrostCast P50 (P10–P90)</th><th>Pred / pub</th><th>In band?</th></tr></thead>
+          <tbody>
+            {rows.map((r, i) => (
+              <tr key={i}>
+                <td>{r.condition}<div className="muted" style={{ fontSize: 12 }}>{r.source}</div></td>
+                <td>{r.part}</td>
+                <td className="num">{r.published}</td>
+                <td className="num">{r.predicted}</td>
+                <td className="num">{r.kind === 'minutes' ? `${num(r.pred / r.pub, 2)}×` : `${r.pred - r.pub > 0 ? '+' : ''}${num(r.pred - r.pub, 1)}${THIN}°C`}</td>
+                <td><span className={`chip ${r.withinBand ? 'ok' : 'warn'}`}>{r.withinBand ? 'Yes' : 'No'}</span></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="kpis" style={{ marginTop: 12 }}>
+        <div className="kpi"><div className="k">Hand error (Budidha)</div><div className="v">{sm.budidhaErrC > 0 ? '+' : ''}{num(sm.budidhaErrC, 2)}{THIN}°C</div><div className="s">typical person at 10{THIN}min, n{THIN}={THIN}15 published</div></div>
+        <div className="kpi"><div className="k">NWS bias (geo. mean ratio)</div><div className="v">{num(sm.nwsGeoRatio, 2)}×</div><div className="s">&lt;1 = model warns earlier than chart</div></div>
+        <div className="kpi"><div className="k">NWS mean |log₁₀ error|</div><div className="v">{num(sm.nwsMale, 3)}</div><div className="s">= typical factor {num(Math.pow(10, sm.nwsMale), 2)}× off</div></div>
+        <div className="kpi"><div className="k">Inside P10–P90 band</div><div className="v">{sm.covered}/{sm.n}</div><div className="s">{pct(sm.covered / sm.n, 0)}, 95% CI {pct(lo, 0)}–{pct(hi, 0)}</div></div>
+      </div>
+    </>
   );
 }

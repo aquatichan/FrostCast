@@ -6,7 +6,7 @@ import { updateFromCheck, type EstimatorUpdate } from './model/estimator';
 import { scoreDrop, type TapScore, type TapSession } from './tap/scoring';
 import { getAdvice, summarize, type AdviceContext, type AdviceResult, type FeedEntry } from './advice/client';
 import {
-  alertUser, cachedWeather, fetchWeather, type UnitSystem, fmtTemp, fmtWind, fromF, getPosition, speak, tempUnit, toF, toMph, windUnit, withLocation,
+  alertUser, cachedWeather, fetchWeather, type UnitSystem, type WeatherReading, fmtTemp, fmtWind, fromF, getPosition, speak, tempUnit, toF, toMph, windUnit, withLocation,
 } from './services';
 import { GEAR_PHRASE } from './model/params';
 import { windChillF } from './model/stats';
@@ -18,7 +18,7 @@ import { ForecastScreen, partViews, skinAt, soonestEvent, type PartView } from '
 import { HandCheck } from './ui/HandCheck';
 import { CheckerScreen } from './ui/CheckerScreen';
 import { SettingsScreen } from './ui/SettingsScreen';
-import { StatsScreen } from './ui/StatsScreen';
+import { StatsScreen, type StatsTarget } from './ui/StatsScreen';
 import { PlanScreen } from './ui/PlanScreen';
 
 type Tab = 'forecast' | 'plan' | 'stats' | 'check' | 'checker' | 'settings';
@@ -53,6 +53,7 @@ export default function App() {
   const [s, setS] = usePersistent<AppState>('state', INITIAL);
   const set = useCallback((patch: Partial<AppState>) => setS((prev) => ({ ...prev, ...patch })), [setS]);
   const [tab, setTab] = useState<Tab>(() => (location.hash.slice(1) as Tab) || 'forecast');
+  const [statsTarget, setStatsTarget] = useState<StatsTarget | null>(null);
   const online = useOnline();
   const [toast, setToast] = useState<string | null>(null);
   const [swReady, setSwReady] = useState(false);
@@ -60,7 +61,11 @@ export default function App() {
   const [advice, setAdvice] = useState<AdviceResult | null>(null);
   const [adviceLoading, setAdviceLoading] = useState(false);
 
-  useEffect(() => { history.replaceState(null, '', `#${tab}`); window.scrollTo({ top: 0 }); if (tab !== 'stats') setFocusPart(null); }, [tab]);
+  useEffect(() => {
+    history.replaceState(null, '', `#${tab}`);
+    if (tab !== 'stats') setStatsTarget(null);
+    if (tab !== 'stats' || !statsTarget) window.scrollTo({ top: 0 });
+  }, [tab, statsTarget]);
   useEffect(() => { navigator.serviceWorker?.ready.then(() => setSwReady(true)); }, []);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 3200); return () => clearTimeout(t); }, [toast]);
   useEffect(() => {
@@ -75,7 +80,6 @@ export default function App() {
   const conditions = useDeferredValue(s.conditions);
   const personal = useMemo(() => ({ perfusionMult: s.perfusionMult, riskFactors: s.riskFactors }), [s.perfusionMult, s.riskFactors]);
   const { fc, pending } = useForecast(conditions, personal, 300);
-  const [focusPart, setFocusPart] = useState<PartId | null>(null);
   const views = useMemo(() => partViews(fc, elapsedMin), [fc, elapsedMin]);
 
   const addFeed = useCallback((e: FeedEntry) => setS((prev) => ({ ...prev, feed: [...prev.feed, e].slice(-150) })), [setS]);
@@ -132,7 +136,6 @@ export default function App() {
       if (at) w = await fetchWeather(at.lat, at.lon, at.name);
       else { const g = await getPosition(); w = await fetchWeather(g.coords.latitude, g.coords.longitude); }
       setS((prev) => ({ ...prev, conditionsFromWeather: true, conditions: { ...prev.conditions, airC: w.airC, windMs: w.windMs, wet: prev.conditions.wet || w.precipitating } }));
-      if (!quiet) setToast(at?.name ? `Weather for ${at.name.split(',')[0]}` : 'Weather updated');
     } catch (e) {
       const c = cachedWeather();
       if (c) {
@@ -149,9 +152,11 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const cw = cachedWeather();
-  const weatherNote = s.conditionsFromWeather && cw ? `Weather · ${ago(cw.fetchedAt)}${online ? '' : ' (offline)'}` : 'Set by hand';
-
-  const setConditions = (c: Conditions) => set({ conditions: c, conditionsFromWeather: false });
+  const weather = s.conditionsFromWeather ? cw : null;
+  const setConditions = (c: Conditions) => set({
+    conditions: c,
+    conditionsFromWeather: s.conditionsFromWeather && c.airC === s.conditions.airC && c.windMs === s.conditions.windMs,
+  });
 
   // ---------- Actions ----------
   const forecastText = () => {
@@ -208,7 +213,7 @@ export default function App() {
 
   const gotWet = () => {
     const at = Math.round(elapsedMin);
-    set({ conditions: { ...s.conditions, wet: true, wetFromMin: at }, conditionsFromWeather: false });
+    set({ conditions: { ...s.conditions, wet: true, wetFromMin: at } });
     const msg = 'Got it. Forecast updated for wet gear. Warnings will come sooner.';
     setToast(msg);
     if (s.voice) speak(msg);
@@ -251,21 +256,27 @@ export default function App() {
           <Flake />
           <h1>Frost<span>Cast</span></h1>
         </a>
-        <div className="spacer" />
+        <nav className="tabbar" aria-label="Sections">
+          {TABS.map((t) => (
+            <button key={t.id} aria-current={tab === t.id ? 'page' : undefined} onClick={() => setTab(t.id)}>
+              <Icon name={t.icon} />{t.label}
+            </button>
+          ))}
+        </nav>
         <span className="pill" title={online ? 'Online' : 'Offline: forecast and warnings still run on this device'}>
           <span className={`dot ${online ? '' : 'off'}`} />{online ? 'Online' : 'Offline · still working'}
         </span>
       </header>
 
-      <StatusStrip views={views} units={s.units} setTab={setTab} online={online} />
+      <StatusStrip views={views} units={s.units} setTab={setTab} weather={weather} airC={s.conditions.airC} />
       <main>
         {tab === 'forecast' && (
           <ForecastScreen
             fc={fc} views={views} conditions={s.conditions} setConditions={setConditions} units={s.units}
             now={now} elapsedMin={elapsedMin} outside={!!s.outsideSince} onToggleOutside={toggleOutside} onGotWet={gotWet}
             advice={advice} adviceLoading={adviceLoading} onSpeak={onSpeak} onShare={onShare}
-            onWeather={() => loadWeather(false)} onPickPlace={(pl) => loadWeather(false, pl)} weatherNote={weatherNote} weatherLive={s.conditionsFromWeather} online={online} perfusionMult={s.perfusionMult}
-            onOpenPart={(part) => { setFocusPart(part); setTab('stats'); }} pending={pending || conditions !== s.conditions} personal={personal}
+            onWeather={() => loadWeather(false)} onPickPlace={(pl) => loadWeather(false, pl)} weather={weather} online={online}
+            onOpenStats={(target) => { setStatsTarget(target); setTab('stats'); }} pending={pending || conditions !== s.conditions} personal={personal}
           />
         )}
         {tab === 'plan' && (
@@ -275,7 +286,7 @@ export default function App() {
         )}
         {tab === 'stats' && (
           <StatsScreen fc={fc} conditions={conditions} personal={personal} units={s.units} elapsedMin={elapsedMin}
-            outside={!!s.outsideSince} focusPart={focusPart} pending={pending} />
+            outside={!!s.outsideSince} statsTarget={statsTarget} pending={pending} />
         )}
         {tab === 'check' && (
           <HandCheck
@@ -287,35 +298,32 @@ export default function App() {
         {tab === 'checker' && (
           <CheckerScreen feed={s.feed} addFeed={addFeed} clearFeed={() => set({ feed: [] })} redTeam={redTeam} online={online} useClaude={s.useClaude} />
         )}
-        {tab === 'settings' && <SettingsScreen s={s} set={set} online={online} swReady={swReady} />}
+        {tab === 'settings' && <SettingsScreen onEvidence={() => { setStatsTarget('evidence'); setTab('stats'); }} s={s} set={set} online={online} swReady={swReady} />}
       </main>
 
-      <nav className="tabbar" aria-label="Sections">
-        {TABS.map((t) => (
-          <button key={t.id} aria-current={tab === t.id ? 'page' : undefined} onClick={() => setTab(t.id)}>
-            <Icon name={t.icon} />{t.label}
-          </button>
-        ))}
-      </nav>
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>
   );
 }
 
 /** One line under the logo on every tab: where, how cold, and the soonest risk. Tap to open Forecast. */
-function StatusStrip({ views, units, setTab, online }: { views: Record<PartId, PartView>; units: UnitSystem; setTab: (t: Tab) => void; online: boolean }) {
-  const w = cachedWeather();
+function StatusStrip({ views, units, setTab, weather, airC }: {
+  views: Record<PartId, PartView>; units: UnitSystem; setTab: (t: Tab) => void; weather: WeatherReading | null; airC: number;
+}) {
   const ev = soonestEvent(views);
-  const place = w ? (w.place ? w.place.split(',')[0] : 'Your location') : 'Set your weather';
+  const place = weather ? weather.place?.split(',')[0] || 'Your location' : 'Manual';
+  const event = ev.kind === 'impair' ? 'Clumsy hands' : `${PART_SPECS[ev.part].label} frostbite risk`;
   const risk = isFinite(ev.band.lo)
-    ? ev.band.lo <= 0 ? `${ev.kind === 'impair' ? 'clumsy hands' : `${PART_SPECS[ev.part].label.toLowerCase()} frostbite risk`} now`
-      : `${ev.kind === 'impair' ? 'clumsy hands' : `${PART_SPECS[ev.part].label.toLowerCase()} frostbite`} in ${fmtRange(ev.band)}`
-    : 'no risk in 4 h';
+    ? `${event} ${ev.band.lo <= 0 ? 'now' : `in ${fmtRange(ev.band)}`}`
+    : 'No warning in 4 h';
+  const air = temp(airC, units, 0);
+  const tone = ev.kind === 'impair' ? 'impair' : ev.band.lo <= 15 ? 'hot' : '';
   return (
-    <button className="status-strip" onClick={() => setTab('forecast')} aria-label={`${place}, ${risk}. Open forecast`}>
+    <button className="status-strip" onClick={() => { setTab('forecast'); window.scrollTo({ top: 0 }); }}
+      aria-label={`${place}, ${air}, ${risk}. Open forecast`}>
       <span className="ss-place">{place}</span>
-      {w && <span className="ss-temp">{temp(w.airC, units, 0)}</span>}
-      <span className={`ss-risk ${isFinite(ev.band.lo) && ev.band.lo <= 15 ? 'hot' : ''}`}>{risk}{online ? '' : ' · offline'}</span>
+      <span className="ss-temp">{air}</span>
+      <span className={`ss-risk ${tone}`}>{risk}</span>
     </button>
   );
 }

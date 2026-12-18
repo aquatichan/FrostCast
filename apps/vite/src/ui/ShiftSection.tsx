@@ -78,9 +78,7 @@ export function ShiftSection({ conditions: c, personal, units }: { conditions: C
         </>
       ) : <p className="plain-lead muted">Working it out…</p>}
       <p className="footnote">
-        Simulates the whole shift (work, warm room at 20{THIN}°C, work, …) for 64 simulated people dressed like you, with the shared FrostCast engine.
-        &ldquo;Typical&rdquo; = at least half get no warning all shift; &ldquo;1 in 10&rdquo; = at least 9 in 10 do. Warnings: frostbite risk (skin at 2{THIN}°C) on any part{need === 'dexterity' ? ', plus clumsy hands (finger skin 15 °C, Heus et al. 1995)' : ''}.
-        ACGIH values from the ACGIH 2012 TLVs work/warm-up schedule (moderate to heavy work), as adapted by the University of Maryland. A model result, not a safety standard.
+        This estimate assumes you warm up indoors between trips outside. The comparison uses the 2012 ACGIH work and warm-up schedule for moderate to heavy work. See Evidence in Stats for the full comparison.
       </p>
     </section>
   );

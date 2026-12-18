@@ -23,13 +23,6 @@ export function fmtRange(b: Band): string {
   return f(b.lo) === f(b.hi) ? `${f(b.lo)} min` : `${f(b.lo)}–${f(b.hi)} min`;
 }
 
-export type Urgency = 'calm' | 'watch' | 'act';
-export function urgencyOf(impairLo: number, frostLo: number): Urgency {
-  if (frostLo <= 15 || impairLo <= 3) return 'act';
-  if (frostLo <= 45 || impairLo <= 12) return 'watch';
-  return 'calm';
-}
-
 export function Flake({ className = 'flake' }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">

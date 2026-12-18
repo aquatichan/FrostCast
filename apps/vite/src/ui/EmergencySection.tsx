@@ -34,38 +34,30 @@ function PlaceSearch({ online, onPick }: { online: boolean; onPick: (p: Place) =
   );
 }
 
-export function LocalBar({ weather, live, units, online, onWeather, onPickPlace }: {
-  weather: WeatherReading | null; live: boolean; units: UnitSystem; online: boolean; onWeather: () => void; onPickPlace: (p: Place) => void;
+export function LocalBar({ weather, units, online, onWeather, onPickPlace }: {
+  weather: WeatherReading | null; units: UnitSystem; online: boolean; onWeather: () => void; onPickPlace: (p: Place) => void;
 }) {
-  if (!weather || !live) {
-    return (
-      <section className="slab t2 reveal span-all local-bar">
-        <div>
-          <h2 className="local-title">Start with your weather</h2>
-          <p className="why">Your local weather, or any city. Your location stays on this device.</p>
-        </div>
-        <button className="btn primary" onClick={onWeather}><Icon name="locate" /> Use my local weather</button>
-        <PlaceSearch online={online} onPick={onPickPlace} />
-      </section>
-    );
-  }
   const next = upcomingHours(weather, 12) ?? [];
   const coldest = next.reduce<(typeof next)[number] | null>((m, h) => (!m || h.airC < m.airC ? h : m), null);
-  const mins = Math.round((Date.now() - weather.fetchedAt) / 60000);
-  const age = mins < 1 ? 'just now' : mins < 60 ? `${mins} min ago` : `${Math.round(mins / 60)} h ago`;
-  const hour = (t: number) => new Date(t).toLocaleTimeString([], { hour: 'numeric' });
+  const ageMin = weather ? Math.max(0, Math.round((Date.now() - weather.fetchedAt) / 60000)) : 0;
+  const age = ageMin < 1 ? 'just now' : ageMin < 60 ? `${ageMin} min ago` : `${Math.round(ageMin / 60)} h ago`;
+  const controls = (
+    <div className="local-actions">
+      <button className="btn ghost small" onClick={onWeather}><Icon name="locate" /> Use my local weather</button>
+      <PlaceSearch online={online} onPick={onPickPlace} />
+    </div>
+  );
   return (
     <section className="slab reveal span-all local-bar">
-      <div className="local-now">
-        <span className="local-temp">{fmtTemp(weather.airC, units)}{tempUnit(units)}</span>
-        <span className="local-meta">{weather.place ? `in ${weather.place.split(',')[0]}` : 'where you are'} now · wind {fmtWind(weather.windMs, units)} {windUnit(units)}
-          {coldest && <> · coldest in the next 12 h: {fmtTemp(coldest.airC, units)}{tempUnit(units)} at {hour(coldest.t)}</>}</span>
-      </div>
-      <div className="local-actions">
-        <span className="why">{online ? `updated ${age}` : `saved ${age} (offline)`}</span>
-        <button className="btn ghost small" onClick={onWeather}><Icon name="locate" /> My location</button>
-      </div>
-      <PlaceSearch online={online} onPick={onPickPlace} />
+      {weather ? (
+        <div className="local-meta">
+          Wind {fmtWind(weather.windMs, units)} {windUnit(units)} · saved {age}
+          {coldest && <> · 12-hour low of {fmtTemp(coldest.airC, units)}{tempUnit(units)} at {new Date(coldest.t).toLocaleTimeString([], { hour: 'numeric', timeZone: weather.timeZone })}</>}
+        </div>
+      ) : (
+        <h2 className="local-title"><Art name="thermometer" size={28} /> <span>{online ? 'Start with your weather' : 'Set the weather in Conditions'}</span></h2>
+      )}
+      {online && (weather ? <details><summary>Change place</summary>{controls}</details> : controls)}
     </section>
   );
 }
