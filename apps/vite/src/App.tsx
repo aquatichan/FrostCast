@@ -126,13 +126,13 @@ export default function App() {
   }, [views, s.outsideSince, s.voice, s.vibrate, s.notify]);
 
   // ---------- Weather ----------
-  const loadWeather = useCallback(async (quiet = false, at?: { lat: number; lon: number; name: string }) => {
+  const loadWeather = useCallback(async (quiet = false, at?: { lat: number; lon: number; name?: string }) => {
     try {
       let w;
       if (at) w = await fetchWeather(at.lat, at.lon, at.name);
       else { const g = await getPosition(); w = await fetchWeather(g.coords.latitude, g.coords.longitude); }
       setS((prev) => ({ ...prev, conditionsFromWeather: true, conditions: { ...prev.conditions, airC: w.airC, windMs: w.windMs, wet: prev.conditions.wet || w.precipitating } }));
-      if (!quiet) setToast(at ? `Weather for ${at.name.split(',')[0]}` : 'Weather updated');
+      if (!quiet) setToast(at?.name ? `Weather for ${at.name.split(',')[0]}` : 'Weather updated');
     } catch (e) {
       const c = cachedWeather();
       if (c) {
@@ -143,7 +143,9 @@ export default function App() {
   }, [setS]);
   useEffect(() => {
     const c = cachedWeather();
-    if (s.conditionsFromWeather && online && (!c || Date.now() - c.fetchedAt > 30 * 60_000)) loadWeather(true);
+    if (s.conditionsFromWeather && online && (!c || Date.now() - c.fetchedAt > 30 * 60_000)) {
+      loadWeather(true, c?.place ? { lat: c.lat, lon: c.lon, name: c.place } : undefined);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const cw = cachedWeather();
@@ -268,7 +270,8 @@ export default function App() {
         )}
         {tab === 'plan' && (
           <PlanScreen conditions={conditions} personal={personal} units={s.units} online={online}
-            crew={s.crew} setCrew={(crew) => set({ crew })} onWeather={() => loadWeather(false)} weatherStamp={cw?.fetchedAt ?? null} />
+            crew={s.crew} setCrew={(crew) => set({ crew })} weather={cw} now={now}
+            onWeather={() => loadWeather(false, cw ? { lat: cw.lat, lon: cw.lon, name: cw.place } : undefined)} />
         )}
         {tab === 'stats' && (
           <StatsScreen fc={fc} conditions={conditions} personal={personal} units={s.units} elapsedMin={elapsedMin}

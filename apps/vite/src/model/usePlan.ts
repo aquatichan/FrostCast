@@ -40,6 +40,7 @@ export function useDayPlan(hours: HourWx[] | null, base: Conditions, personal: P
       if (e.data.kind === 'done') { cache.set(key, acc); setDone(true); }
     };
     w.postMessage({ id, kind: 'day', hours, base, personal } satisfies PlanReq);
+    return () => { w.onmessage = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   return { plan, done };

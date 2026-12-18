@@ -4,7 +4,8 @@ import { useCrewPlan, useDayPlan } from '../model/usePlan';
 import { GEAR_LABELS, GEAR_PHRASE, PART_SPECS, RISK_FACTORS, type Conditions, type RiskFactor } from '../model/params';
 import type { Personal } from '../model/forecast';
 import { mins, temp, wind, THIN } from '../fmt';
-import { cachedWeather, upcomingHours, type UnitSystem } from '../services';
+import { FORECAST_HOURS, upcomingHours, type UnitSystem, type WeatherReading } from '../services';
+import { planDays } from './planDays';
 import { Icon } from './bits';
 import { ShiftSection } from './ShiftSection';
 import { Art } from './LowPolyIcons';
@@ -17,94 +18,102 @@ interface Props {
   crew: CrewMember[];
   setCrew: (c: CrewMember[]) => void;
   onWeather: () => void;
-  weatherStamp: number | null;
+  weather: WeatherReading | null;
+  now: number;
 }
 
 const H = PLAN_HORIZON_MIN;
 const fm = (x: number) => (isFinite(x) ? `${mins(x)}${THIN}min` : `>${H}${THIN}min`);
-const hourLabel = (t: number) => new Date(t).toLocaleTimeString([], { hour: 'numeric' }).replace(':00', '').replace(/\s/g, THIN);
+const duration = (m: number) => Number.isFinite(m) ? `${m < 1 ? '<1' : Math.round(m)}${THIN}min` : `${H / 60}${THIN}h+`;
 
 export function PlanScreen(p: Props) {
   return (
     <div className="grid">
-      <section className="slab t1 reveal">
-        <div className="eyebrow">Plan</div>
-        <h2 className="page-title">Pick your window, plan for the group</h2>
-        <p style={{ margin: 0, color: 'var(--ink-2)', maxWidth: '62ch' }}>
-          Both plans count minutes until each simulated person's first warning: clumsy hands or frostbite risk on any part, whichever comes first for them.
-          They use your gear and settings from the Forecast tab.
-        </p>
-      </section>
-      <DayPlanSection {...p} />
+      <DayPlanSection key={p.weather?.fetchedAt} {...p} />
       <ShiftSection conditions={p.conditions} personal={p.personal} units={p.units} />
       <CrewSection {...p} />
     </div>
   );
 }
 
-// ---------- Today, hour by hour ----------
-function DayPlanSection({ conditions, personal, units, online, onWeather, weatherStamp }: Props) {
-  // Re-read the cache whenever a new reading lands.
-  const hours = useMemo(() => upcomingHours(cachedWeather(), 24), [weatherStamp]); // eslint-disable-line react-hooks/exhaustive-deps
+function DayPlanSection({ conditions, personal, units, online, onWeather, weather, now }: Props) {
+  const hours = upcomingHours(weather, FORECAST_HOURS, now);
   const { plan, done } = useDayPlan(hours, conditions, personal);
-  const [sel, setSel] = useState<number | null>(null);
-  const ready = plan.filter(Boolean) as HourPlan[];
-  const best = done && ready.length === plan.length ? bestHour(ready) : -1;
-  const shown = sel ?? (best >= 0 ? best : 0);
+  const [dayKey, setDayKey] = useState<number | null>(null);
+  const [selected, setSelected] = useState<number | null>(null);
+  const timeZone = weather?.timeZone;
+  const clock = useMemo(() => new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', minute: '2-digit' }), [timeZone]);
+  const stamp = useMemo(() => new Intl.DateTimeFormat('en-US', {
+    timeZone, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
+  }).format, [timeZone]);
 
-  if (!hours) {
+  if (!hours || !weather) {
     return (
-      <section className="slab reveal" style={{ animationDelay: '60ms' }}>
-        <h2><Art name="calendar" /> <span>Today, hour by hour</span></h2>
-        <p className="muted" style={{ marginTop: 0 }}>This needs the hourly forecast for where you are. It's saved on the device, so it keeps working offline afterwards.</p>
-        <button className="btn ghost small" onClick={onWeather} disabled={!online}><Icon name="locate" /> Get the hourly forecast</button>
+      <section className="slab t1 reveal day-plan">
+        <h2><Art name="calendar" /> <span>Plan the next 48 hours</span></h2>
+        <p className="plain-lead">{weather?.hourly ? 'Your saved hours have passed.' : 'Get the hourly weather to compare today and tomorrow.'}</p>
+        <p className="plain-sub">{online ? 'Choose a city on Forecast or get weather here. The saved hours work offline.' : 'Connect once to save new hours. You can still plan breaks and group trips below.'}</p>
+        {online && <button className="btn ghost small" onClick={onWeather}><Icon name="locate" /> {weather ? 'Refresh saved forecast' : 'Get local weather'}</button>}
       </section>
     );
   }
 
-  const h0 = plan[shown];
-  const level = (h: HourPlan) => {
-    const m = h.warn.stats.p50;
-    return !isFinite(m) || m >= 60 ? 'long' : m >= 20 ? 'ok' : m >= 10 ? 'short' : 'vshort';
-  };
-  const word = { long: 'Plenty of time', ok: 'Fine for a while', short: 'Keep it short', vshort: 'Quick trips only' } as const;
-  const big = (h: HourPlan) => (isFinite(h.warn.stats.p50) ? `${Math.round(h.warn.stats.p50)}${THIN}min` : `${H / 60}${THIN}h+`);
-  const bestH = best >= 0 ? ready[best] : null;
+  const days = planDays(hours, now, timeZone);
+  const day = days.find(d => d.key === dayKey) ?? days[0];
+  const entries = day.indices.map(i => plan[i]?.t === hours[i].t ? plan[i] : null);
+  const ready = entries.filter((h): h is HourPlan => !!h);
+  const best = ready.length === entries.length ? ready[bestHour(ready)] : null;
+  const shown = ready.find(h => h.t === selected) ?? best;
+  const hour = (t: number) => t <= now ? 'Now' : clock.format(t).replace(':00', '');
+  const place = weather.place?.split(',')[0] || 'your location';
 
   return (
-    <section className="slab reveal" style={{ animationDelay: '60ms' }}>
+    <section className="slab t1 reveal day-plan">
       <h2><Art name="calendar" /> <span>Best time to go out</span></h2>
-      {bestH ? (
-        <p className="plain-lead">
-          Go at <b>{hourLabel(bestH.t)}</b>. A typical person has about <b>{big(bestH)}</b> before their first warning
-          {plan[0] && best !== 0 ? <>, compared with <b>{big(plan[0])}</b> right now.</> : '.'}
-        </p>
-      ) : <p className="plain-lead muted">Working it out… {ready.length}/{plan.length} hours</p>}
-      <p className="muted plain-sub">Each box is one hour. The number is how long a typical person can stay out before their hands get clumsy or skin risks frostbite. Bigger is better.</p>
-      <div className="hour-grid">
-        {plan.map((h, i) => {
-          if (!h) return <div key={i} className="hour-box pending" />;
-          const lv = level(h);
+      <p className="plain-lead" aria-live="polite">
+        {best ? <>
+          <b>{best.t <= now ? 'Now' : `${day.label} at ${hour(best.t)}`}</b>
+          {ready.length > 1 ? ` looks best${best.t <= now ? ' today' : ''}` : ' is the only hour saved for this day'}.
+          {' '}Expect <b>{isFinite(best.warn.stats.p50) ? duration(best.warn.stats.p50) : 'over 3 hours'}</b> before the first warning.
+        </>
+          : <>Comparing hours for {day.label.toLowerCase()}…</>}
+      </p>
+      <p className="plain-sub">Each box shows the time until clumsy hands or frostbite risk for a typical person in your gear.</p>
+      <div className="seg plan-days" role="group" aria-label="Choose a day">
+        {days.map(d => (
+          <button key={d.key} type="button" aria-pressed={d === day} onClick={() => { setDayKey(d.key); setSelected(null); }}>
+            {d.label}<small>{d.date}</small>
+          </button>
+        ))}
+      </div>
+      <p className="plan-place">{place} · {timeZone ? 'local time' : 'device time'} · {done ? `${hours.length} of ${FORECAST_HOURS} hours available` : `Checking ${hours.length} hours…`}</p>
+      {shown && (
+        <div className="readout day-readout" aria-live="polite">
+          <b>{stamp(Math.max(now, shown.t))}</b>
+          <span>{temp(shown.airC, units)}, wind {wind(shown.windMs, units, 0)}{shown.precipMm > 0 ? ', rain or snow' : shown.wet ? ', wet gear' : ''}</span>
+          <span>{isFinite(shown.warn.stats.p10) ? `People who get cold fastest may get a warning in ${fm(shown.warn.stats.p10)}.` : 'No early warning expected within 3 hours.'}</span>
+          {shown.warn.first && <span>{shown.warn.first.kind === 'impair' ? 'Watch for clumsy hands first.' : `Watch for frostbite risk on your ${PART_SPECS[shown.warn.first.part].label.toLowerCase()} first.`}</span>}
+        </div>
+      )}
+      <div className="hour-grid" role="group" aria-label={`Start times for ${day.date}`}>
+        {entries.map((h, i) => {
+          if (!h) return <div key={hours[day.indices[i]].t} className="hour-box pending" />;
+          const warning = h.warn.first?.kind === 'frost' && h.warn.stats.p50 < 20;
           return (
-            <button key={i} type="button" className={`hour-box lv-${lv}${i === best ? ' best' : ''}${i === shown ? ' sel' : ''}`} onClick={() => setSel(i)} aria-pressed={i === shown}>
-              <span className="hb-time">{i === 0 ? 'Now' : hourLabel(h.t)}{i === best ? <em>Best</em> : null}</span>
-              <span className="hb-num">{big(h)}</span>
-              <span className="hb-word">{h.wet ? 'Wet · ' : ''}{word[lv]}</span>
+            <button key={h.t} type="button" className={`hour-box${warning ? ' frost' : ''}${h === best ? ' best' : ''}`}
+              onClick={() => setSelected(h.t)} aria-pressed={h === shown} aria-label={`${stamp(h.t)}, ${duration(h.warn.stats.p50)} until a warning${h === best ? ', best' : ''}${h.wet ? ', wet' : ''}`}>
+              <span className="hb-time">{hour(h.t)}</span>
+              <span className="hb-num">{duration(h.warn.stats.p50)}</span>
+              <span className="hb-word">{h === best ? 'Best' : ''}{h.wet ? h === best ? ' · Wet' : 'Wet' : ''}</span>
             </button>
           );
         })}
       </div>
-      {h0 && (
-        <div className="readout day-readout">
-          <b>{shown === 0 ? 'Now' : hourLabel(h0.t)}</b>
-          <span>{temp(h0.airC, units)}, wind {wind(h0.windMs, units, 0)}{h0.wet ? `, rain or snow (${h0.precipMm.toFixed(1)}${THIN}mm)` : ''}</span>
-          <span>Typical person: about {fm(h0.warn.stats.p50)}. The coldest 1 in 10: about {fm(h0.warn.stats.p10)}.</span>
-          <span>{h0.warn.first ? (h0.warn.first.kind === 'impair' ? 'Hands get clumsy first.' : `${PART_SPECS[h0.warn.first.part].label} is first to risk frostbite.`) : 'Most people get no warning within 3 hours.'}</span>
-        </div>
-      )}
-      <p className="footnote">
-        Hourly weather from Open-Meteo{weatherStamp ? `, fetched ${new Date(weatherStamp).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : ''}. Rain or snow counts as wet clothes. {DAY_RUNS} simulated people per hour; more detail on the Stats tab.
-      </p>
+      <div className="row-gap">
+        <span className="trip-sub">Open-Meteo · saved {stamp(weather.fetchedAt)}{!online && ' · offline'}</span>
+        {online && <button className="btn ghost small" onClick={onWeather}>Refresh hours</button>}
+      </div>
+      <p className="footnote">Each hour starts a separate trip in that hour’s weather. Rain or snow counts as wet gear. We compare {DAY_RUNS} simulated people per hour.</p>
     </section>
   );
 }

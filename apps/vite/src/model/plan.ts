@@ -1,4 +1,4 @@
-// Planning: when to go out today, and when a group should turn back.
+// Planning: when to go out, and when a group should turn back.
 // Both reduce a forecast to one number per simulated person: minutes until their FIRST warning,
 // i.e. clumsy hands or frostbite risk on any part, whichever comes first for that person.
 import { SEED, DT_SEC, sampleDraws, timeStats, type Personal, type TimeStats } from './forecast';
@@ -7,7 +7,7 @@ import { PART_SPECS, PARTS, type Conditions, type PartId, type RiskFactor } from
 
 export const PLAN_HORIZON_MIN = 180;
 export const PLAN_RUNS = 100;
-/** Fewer people per hour keeps 24 hours under about a second on a laptop; the bands stay honest (n is shown). */
+/** Smaller per-hour sample for the hourly planner. */
 export const DAY_RUNS = 64;
 
 export type FirstKind = 'impair' | 'frost';
@@ -47,7 +47,7 @@ export function firstWarning(c: Conditions, personal: Personal, runs = PLAN_RUNS
   return { stats, first };
 }
 
-// ---------- Today, hour by hour ----------
+// ---------- Hour by hour ----------
 export interface HourWx { t: number; airC: number; windMs: number; precipMm: number }
 export interface HourPlan extends HourWx { warn: FirstWarning; wet: boolean }
 

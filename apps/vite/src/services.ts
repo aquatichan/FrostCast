@@ -9,11 +9,14 @@ export interface WeatherReading {
   lon: number;
   fetchedAt: number;
   place?: string;
+  timeZone?: string;
   /** Next 48 hours, one entry per hour (epoch ms at the start of each hour). */
   hourly?: { t: number[]; airC: number[]; windMs: number[]; precipMm: number[] };
 }
 
 const WEATHER_KEY = 'frostcast.weather';
+export const FORECAST_HOURS = 48;
+const HOUR_MS = 3600_000;
 
 export function cachedWeather(): WeatherReading | null {
   try { return JSON.parse(localStorage.getItem(WEATHER_KEY) ?? 'null'); } catch { return null; }
@@ -34,7 +37,7 @@ export function getPosition(timeoutMs = 8000): Promise<GeolocationPosition> {
 export async function fetchWeather(lat: number, lon: number, place?: string): Promise<WeatherReading> {
   const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(3)}` +
     '&current=temperature_2m,wind_speed_10m,precipitation&wind_speed_unit=ms' +
-    '&hourly=temperature_2m,wind_speed_10m,precipitation&forecast_days=2&timezone=auto';
+    `&hourly=temperature_2m,wind_speed_10m,precipitation&forecast_hours=${FORECAST_HOURS}&timeformat=unixtime&timezone=auto`;
   let res: Response;
   try { res = await fetch(url, { signal: AbortSignal.timeout(8000) }); }
   catch (e) { throw new Error((e as Error).name === 'TimeoutError' ? 'the weather service took too long' : "couldn't reach the weather service"); }
@@ -45,14 +48,16 @@ export async function fetchWeather(lat: number, lon: number, place?: string): Pr
     airC: j.current.temperature_2m,
     windMs: j.current.wind_speed_10m,
     precipitating: (j.current.precipitation ?? 0) > 0,
-    lat, lon, fetchedAt: Date.now(), place,
+    lat, lon, fetchedAt: Date.now(), place, timeZone: j.timezone,
   };
-  if (j.hourly?.time) {
-    // Times come in the location's local time; utc_offset_seconds turns them into absolute instants.
-    const off = (j.utc_offset_seconds ?? 0) * 1000;
+  const h = j.hourly;
+  if (Array.isArray(h?.time) && Array.isArray(h.temperature_2m) && Array.isArray(h.wind_speed_10m)) {
+    // Epoch seconds keep repeated local hours distinct when clocks change.
     w.hourly = {
-      t: (j.hourly.time as string[]).map((s) => Date.parse(`${s}:00Z`) - off),
-      airC: j.hourly.temperature_2m, windMs: j.hourly.wind_speed_10m, precipMm: j.hourly.precipitation.map((x: number | null) => x ?? 0),
+      t: h.time.slice(0, FORECAST_HOURS).map((s: number) => s * 1000),
+      airC: h.temperature_2m.slice(0, FORECAST_HOURS),
+      windMs: h.wind_speed_10m.slice(0, FORECAST_HOURS),
+      precipMm: h.precipitation?.slice(0, FORECAST_HOURS) ?? [],
     };
   }
   localStorage.setItem(WEATHER_KEY, JSON.stringify(w));
@@ -148,13 +153,14 @@ export function alertUser(text: string, o: { voice: boolean; vibrate: boolean; n
 
 // ---------- Hourly weather ----------
 /** Hours from the current hour onward, up to n, from the cached reading. */
-export function upcomingHours(w: WeatherReading | null, n = 24, now = Date.now()) {
+export function upcomingHours(w: WeatherReading | null, n = FORECAST_HOURS, now = Date.now()) {
   if (!w?.hourly) return null;
   const { t, airC, windMs, precipMm } = w.hourly;
   const out = [];
-  for (let i = 0; i < t.length && out.length < n; i++) {
-    if (t[i] + 3600_000 <= now || airC[i] == null || windMs[i] == null) continue;
-    out.push({ t: t[i], airC: airC[i], windMs: windMs[i], precipMm: precipMm[i] ?? 0 });
+  for (let i = 0; i < t.length && out.length < Math.min(n, FORECAST_HOURS); i++) {
+    if (!Number.isFinite(t[i]) || t[i] + HOUR_MS <= now || t[i] >= now + FORECAST_HOURS * HOUR_MS) continue;
+    if (!Number.isFinite(airC[i]) || !Number.isFinite(windMs[i])) continue;
+    out.push({ t: t[i], airC: airC[i], windMs: windMs[i], precipMm: precipMm?.[i] ?? 0 });
   }
   return out.length ? out : null;
 }

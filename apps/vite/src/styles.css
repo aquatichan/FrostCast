@@ -482,17 +482,26 @@ td.num { font-family: var(--mono); white-space: nowrap; }
 }
 .hour-box.pending { min-height: 72px; background: rgba(255, 255, 255, 0.3); }
 .hour-box:hover { border-color: rgba(11, 36, 66, 0.25); }
-.hour-box.sel { border-color: var(--ink); }
-.hb-time { font-size: 13px; color: var(--ink-2); display: flex; align-items: center; gap: 6px; }
-.hb-time em { font-style: normal; font-size: 11px; font-weight: 500; color: #fff; background: var(--glacier); border-radius: 4px; padding: 0 6px; }
-.hb-num { font: 500 20px var(--mono); }
-.hb-word { font-size: 12px; color: var(--ink-2); }
-.hour-box.lv-long { background: rgba(29, 99, 176, 0.14); }
-.hour-box.lv-ok { background: rgba(29, 99, 176, 0.06); }
-.hour-box.lv-short { background: rgba(224, 83, 58, 0.08); }
-.hour-box.lv-vshort { background: rgba(224, 83, 58, 0.16); }
-.hour-box.lv-vshort .hb-word { color: var(--frost-ink); }
-.hour-box.best { border-color: var(--glacier); box-shadow: 0 0 0 1px var(--glacier); }
+.plan-days button { min-height: 54px; flex: 1; max-width: 160px; padding: 6px 4px; font-weight: 500; }
+.plan-days small { display: block; font-size: 12px; font-weight: 400; }
+.plan-place { font-size: 14px; color: var(--ink-2); margin: 12px 0; }
+.day-readout { margin-bottom: 12px; font-size: 14px; }
+@media (min-height: 540px) {
+  .day-readout { position: sticky; top: 8px; z-index: 1; background: #f4faff; box-shadow: var(--shadow); }
+  .hour-box { scroll-margin-block: 154px 100px; }
+}
+.hb-time { font-size: 13px; color: var(--ink-2); }
+.hb-num { font: 500 18px var(--mono); white-space: nowrap; }
+.hb-word { font-size: 12px; min-height: 17px; color: var(--ink-2); }
+.hour-box.frost { background: var(--frost-soft); color: var(--frost-ink); }
+.hour-box.best { border-color: var(--glacier); }
+.hour-box.best .hb-word { color: var(--glacier); font-weight: 600; }
+.hour-box[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--ink); }
+@media (max-width: 620px) {
+  .hour-box { padding: 8px; }
+  .hb-num { font-size: 16px; }
+  .plan-days button { font-size: 14px; }
+}
 .crew-val { font-size: 14px; color: var(--ink-2); margin-left: auto; }
 .crew-val b { color: var(--ink); font-weight: 500; }
 .crew-val.weak b { color: var(--frost-ink); }
