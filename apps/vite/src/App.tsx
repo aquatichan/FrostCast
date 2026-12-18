@@ -311,7 +311,7 @@ function StatusStrip({ views, units, setTab, weather, airC }: {
   views: Record<PartId, PartView>; units: UnitSystem; setTab: (t: Tab) => void; weather: WeatherReading | null; airC: number;
 }) {
   const ev = soonestEvent(views);
-  const place = weather ? weather.place?.split(',')[0] || 'Your location' : 'Manual';
+  const place = weather ? weather.place?.split(',')[0] || 'Your location' : 'Set by hand';
   const event = ev.kind === 'impair' ? 'Clumsy hands' : `${PART_SPECS[ev.part].label} frostbite risk`;
   const risk = isFinite(ev.band.lo)
     ? `${event} ${ev.band.lo <= 0 ? 'now' : `in ${fmtRange(ev.band)}`}`

@@ -697,15 +697,17 @@ figcaption .lp-art { vertical-align: middle; margin-right: 4px; }
 
 /* One-line status under the logo, on every tab */
 .status-strip {
-  display: flex; align-items: center; gap: 12px; width: 100%; margin: 0 0 16px; padding: 12px 16px;
-  border-radius: var(--r-card); border: 1px solid var(--edge); background: var(--slab-strong);
-  box-shadow: var(--shadow); text-align: left; color: var(--ink); min-height: 48px;
+  /* same glass as the Online pill, sized to its content and placed under the logo */
+  display: inline-flex; align-items: center; gap: 10px; align-self: flex-start; max-width: 100%;
+  height: 32px; padding: 0 14px; margin: 0 0 12px; border-radius: 16px;
+  background: var(--slab); border: 1px solid var(--edge); font-size: 13px; color: var(--ink-2);
+  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
   transition: background-color 150ms var(--ease);
 }
-.status-strip:hover { background: #fff; }
-.ss-place { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.ss-temp { font: 500 18px/1 var(--mono); font-variant-numeric: tabular-nums; color: var(--ink); flex: none; }
-.ss-risk { margin-left: auto; font-size: 14px; color: var(--ink-2); text-align: right; min-width: 0; }
+.status-strip:hover { background: var(--slab-strong); }
+.ss-place { font-weight: 500; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.ss-temp { font: 500 13px/1 var(--mono); font-variant-numeric: tabular-nums; color: var(--ink); flex: none; }
+.ss-risk { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .ss-risk.impair { color: var(--glacier); font-weight: 500; }
 .ss-risk.hot { color: var(--frost-ink); font-weight: 500; }
 /* Tabs: keep each label on one line */
@@ -722,8 +724,6 @@ figcaption .lp-art { vertical-align: middle; margin-right: 4px; }
 }
 @media (max-width: 620px) {
   .tabbar button { font-size: 10px; letter-spacing: -0.01em; }
-  .status-strip { padding: 10px 12px; }
-  .ss-risk { font-size: 13px; }
   .ss-temp { font-size: 16px; }
   .ss-place { min-width: 60px; }
   .local-bar .local-title { font-size: 16px; }
