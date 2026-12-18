@@ -58,6 +58,7 @@ interface Props {
 
 export function ForecastScreen(p: Props) {
   const { views, conditions: c, units } = p;
+  const narrow = useNarrow();
   const soonest = useMemo(() => soonestEvent(views), [views]);
 
   const wc = windChillF(toF(c.airC), toMph(c.windMs));
@@ -141,28 +142,34 @@ export function ForecastScreen(p: Props) {
         </p>
       </section>
 
-      <section className="slab reveal" style={{ animationDelay: '120ms' }}>
-        <h2><span>Each body part</span> <span className="hint">P50 min (P10–P90) · tap for stats</span></h2>
-        <BodyMap views={views} onOpen={p.onOpenPart} fc={p.fc} units={units} nowMin={p.outside ? p.elapsedMin : null} />
-      </section>
+      {/* On a phone the answer, the advice and the trip card come first; the rest folds away. */}
+      <details className="more span-all" open={!narrow}>
+        <summary>More: body map, gear, timings, chart, phone and first aid</summary>
+        <div className="grid more-grid">
+        <section className="slab reveal" style={{ animationDelay: '120ms' }}>
+          <h2><span>Each body part</span> <span className="hint">P50 min (P10–P90) · tap for stats</span></h2>
+          <BodyMap views={views} onOpen={p.onOpenPart} fc={p.fc} units={units} nowMin={p.outside ? p.elapsedMin : null} />
+        </section>
 
-      <section className="slab reveal timeline" style={{ animationDelay: '120ms' }}>
-        <h2><Art name="clock" /> <span>How long until…</span> <span className="hint">typical person, from when you step out</span></h2>
-        <Timeline views={views} />
-      </section>
+        <section className="slab reveal timeline" style={{ animationDelay: '120ms' }}>
+          <h2><Art name="clock" /> <span>How long until…</span> <span className="hint">typical person, from when you step out</span></h2>
+          <Timeline views={views} />
+        </section>
 
-      <section className="slab reveal" style={{ animationDelay: '180ms' }}>
-        <h2><Art name="thermometer" /> <span>Conditions</span> <span className="hint">{p.weatherNote}</span></h2>
-        <Controls c={c} set={set} units={units} />
-      </section>
+        <section className="slab reveal" style={{ animationDelay: '180ms' }}>
+          <h2><Art name="thermometer" /> <span>Conditions</span> <span className="hint">{p.weatherNote}</span></h2>
+          <Controls c={c} set={set} units={units} />
+        </section>
 
-      <section className="slab reveal curve" style={{ animationDelay: '180ms' }}>
-        <h2><PartArt part="hands" color={PART_COLOR.hands} /> <span>How cold your fingers get</span> <span className="hint">typical person · hover for numbers</span></h2>
-        <HandCurve fc={p.fc} elapsedMin={p.outside ? p.elapsedMin : null} units={units} />
-      </section>
+        <section className="slab reveal curve" style={{ animationDelay: '180ms' }}>
+          <h2><PartArt part="hands" color={PART_COLOR.hands} /> <span>How cold your fingers get</span> <span className="hint">typical person · hover for numbers</span></h2>
+          <HandCurve fc={p.fc} elapsedMin={p.outside ? p.elapsedMin : null} units={units} />
+        </section>
 
-      <PhoneCard airC={c.airC} />
-      <FirstAid />
+        <PhoneCard airC={c.airC} />
+        <FirstAid />
+        </div>
+      </details>
     </div>
   );
 }

@@ -679,3 +679,32 @@ figcaption .lp-art { vertical-align: middle; margin-right: 4px; }
 .place-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-width: 480px; }
 .place-list button { width: 100%; text-align: left; min-height: 40px; padding: 0 12px; border-radius: var(--r-small); border: 1px solid var(--line); background: rgba(255,255,255,0.7); }
 .place-list button:hover { background: #fff; }
+
+/* Secondary forecast content: open on desktop, folded on phones */
+.more { padding: 0; }
+.more > summary { cursor: pointer; list-style: none; padding: 20px 24px; font-weight: 500; font-size: 16px; display: flex; justify-content: space-between; align-items: center; }
+.more > summary::-webkit-details-marker { display: none; }
+.more > summary::after { content: '+'; font-size: 22px; line-height: 1; color: var(--ink-3); }
+.more[open] > summary::after { content: '−'; }
+.more > .more-grid { padding: 0 16px 16px; }
+.more-grid > .slab { box-shadow: none; }
+
+/* One-line status under the logo, on every tab */
+.status-strip {
+  display: flex; align-items: center; gap: 12px; width: 100%; margin: 0 0 16px; padding: 12px 16px;
+  border-radius: var(--r-card); border: 1px solid var(--edge); background: var(--slab-strong);
+  box-shadow: var(--shadow); text-align: left; color: var(--ink); min-height: 48px;
+  transition: background-color 150ms var(--ease);
+}
+.status-strip:hover { background: #fff; }
+.ss-place { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.ss-temp { font: 500 18px/1 var(--mono); font-variant-numeric: tabular-nums; color: var(--ink); flex: none; }
+.ss-risk { margin-left: auto; font-size: 14px; color: var(--ink-2); text-align: right; min-width: 0; }
+.ss-risk.hot { color: var(--frost-ink); font-weight: 500; }
+/* Tabs: keep each label on one line */
+.tabbar button { white-space: nowrap; }
+@media (max-width: 620px) {
+  .tabbar button { font-size: 10px; letter-spacing: -0.01em; }
+  .status-strip { padding: 10px 12px; }
+  .ss-risk { font-size: 13px; }
+}

@@ -41,8 +41,8 @@ export function LocalBar({ weather, live, units, online, onWeather, onPickPlace 
     return (
       <section className="slab t2 reveal span-all local-bar">
         <div>
-          <h2 className="local-title">Start with the weather where you are</h2>
-          <p className="why">FrostCast turns your local temperature and wind into minutes until your fingers, nose and feet are at risk. Your location stays on this device.</p>
+          <h2 className="local-title">Start with your weather</h2>
+          <p className="why">Your local weather, or any city. Your location stays on this device.</p>
         </div>
         <button className="btn primary" onClick={onWeather}><Icon name="locate" /> Use my local weather</button>
         <PlaceSearch online={online} onPick={onPickPlace} />

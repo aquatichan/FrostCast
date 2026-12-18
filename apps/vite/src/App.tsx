@@ -6,7 +6,7 @@ import { updateFromCheck, type EstimatorUpdate } from './model/estimator';
 import { scoreDrop, type TapScore, type TapSession } from './tap/scoring';
 import { getAdvice, summarize, type AdviceContext, type AdviceResult, type FeedEntry } from './advice/client';
 import {
-  alertUser, cachedWeather, fetchWeather, fmtTemp, fmtWind, fromF, getPosition, speak, tempUnit, toF, toMph, windUnit, withLocation,
+  alertUser, cachedWeather, fetchWeather, type UnitSystem, fmtTemp, fmtWind, fromF, getPosition, speak, tempUnit, toF, toMph, windUnit, withLocation,
 } from './services';
 import { GEAR_PHRASE } from './model/params';
 import { windChillF } from './model/stats';
@@ -14,7 +14,7 @@ import { mins, temp, THIN } from './fmt';
 import { renderShareCard, shareImage } from './ui/shareCard';
 import { INITIAL, usePersistent, type AppState } from './store';
 import { Flake, Icon, fmtRange } from './ui/bits';
-import { ForecastScreen, partViews, skinAt, soonestEvent } from './ui/ForecastScreen';
+import { ForecastScreen, partViews, skinAt, soonestEvent, type PartView } from './ui/ForecastScreen';
 import { HandCheck } from './ui/HandCheck';
 import { CheckerScreen } from './ui/CheckerScreen';
 import { SettingsScreen } from './ui/SettingsScreen';
@@ -253,6 +253,7 @@ export default function App() {
         </span>
       </header>
 
+      <StatusStrip views={views} units={s.units} setTab={setTab} online={online} />
       <main>
         {tab === 'forecast' && (
           <ForecastScreen
@@ -293,5 +294,23 @@ export default function App() {
       </nav>
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>
+  );
+}
+
+/** One line under the logo on every tab: where, how cold, and the soonest risk. Tap to open Forecast. */
+function StatusStrip({ views, units, setTab, online }: { views: Record<PartId, PartView>; units: UnitSystem; setTab: (t: Tab) => void; online: boolean }) {
+  const w = cachedWeather();
+  const ev = soonestEvent(views);
+  const place = w ? (w.place ? w.place.split(',')[0] : 'Your location') : 'Set your weather';
+  const risk = isFinite(ev.band.lo)
+    ? ev.band.lo <= 0 ? `${ev.kind === 'impair' ? 'clumsy hands' : `${PART_SPECS[ev.part].label.toLowerCase()} frostbite risk`} now`
+      : `${ev.kind === 'impair' ? 'clumsy hands' : `${PART_SPECS[ev.part].label.toLowerCase()} frostbite`} in ${fmtRange(ev.band)}`
+    : 'no risk in 4 h';
+  return (
+    <button className="status-strip" onClick={() => setTab('forecast')} aria-label={`${place}, ${risk}. Open forecast`}>
+      <span className="ss-place">{place}</span>
+      {w && <span className="ss-temp">{temp(w.airC, units, 0)}</span>}
+      <span className={`ss-risk ${isFinite(ev.band.lo) && ev.band.lo <= 15 ? 'hot' : ''}`}>{risk}{online ? '' : ' · offline'}</span>
+    </button>
   );
 }

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { Personal } from '../model/forecast';
 import { PART_SPECS, type Conditions } from '../model/params';
 import { tripCheck, type TripBase, type TripLevel } from '../model/trip';
-import { Icon } from './bits';
+import { Icon, useNarrow } from './bits';
 import { Art, VerdictGem } from './LowPolyIcons';
 
 const PLANS = [10, 20, 30, 45, 60, 90, 120];
@@ -32,6 +32,7 @@ export function TripCard(p: Props) {
   useEffect(() => { localStorage.setItem(KEY, String(plan)); }, [plan]);
   const r = useMemo(() => tripCheck(p.c, p.personal, plan, p.caution, p.cautious), [p.c, p.personal, plan, p.caution, p.cautious]);
   const v = VERDICT[r.level];
+  const mobile = useNarrow();
   const part = PART_SPECS[r.limitPart].label.toLowerCase();
   const safeMin = r.level === 'stop' ? r.frostMin : Math.min(r.frostMin, r.clumsyMin);
 
@@ -78,7 +79,7 @@ export function TripCard(p: Props) {
       {r.level !== 'go' && (
         <div className="trip-fixes">
           <span className="trip-sub">Tap a fix to apply it</span>
-          {r.fixes.map((f) => (
+          {r.fixes.slice(0, mobile ? 2 : 3).map((f) => (
             <button key={f.label} className={`fix ${f.covers ? 'covers' : ''}`} onClick={() => p.setConditions({ ...p.c, ...f.patch })}>
               <span className="fix-label">{f.label}</span>
               <span className="fix-gain">{f.covers ? `covers ${plan} min` : `safe for ${fmt(f.okMin)}`}</span>
